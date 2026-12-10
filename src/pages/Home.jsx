@@ -18,11 +18,11 @@ export default function Home() {
         <form>
           <p>
             <label htmlFor="username">Username</label>
-            <input id="username" name="username" autoComplete="username" placeholder="coach@example.com" />
+            <input className="form-control" id="username" name="username" autoComplete="username" placeholder="coach@example.com" />
           </p>
           <p>
             <label htmlFor="password">Password</label>
-            <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Password" />
+            <input className="form-control" id="password" name="password" type="password" autoComplete="current-password" placeholder="Password" />
           </p>
           <button className="btn btn-primary" type="button">Sign in (integration placeholder)</button>
         </form>

@@ -26,7 +26,7 @@ export default function Coaching() {
         <form>
           <p>
             <label htmlFor="recipient">Player or group</label>
-            <select id="recipient" name="recipient">
+            <select className="form-select" id="recipient" name="recipient">
               <option>Entire team</option>
               <option>AJ1 — Top</option>
               <option>Placeholder — Jungle</option>
@@ -37,7 +37,7 @@ export default function Coaching() {
           </p>
           <p>
             <label htmlFor="coaching-plan">Practice focus</label>
-            <textarea id="coaching-plan" name="coaching-plan" rows="5" placeholder="Describe one actionable goal for the next practice" />
+            <textarea className="form-control" id="coaching-plan" name="coaching-plan" rows="5" placeholder="Describe one actionable goal for the next practice" />
           </p>
           <button className="btn btn-primary" type="button">Save and share (integration placeholder)</button>
         </form>

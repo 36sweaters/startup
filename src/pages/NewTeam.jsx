@@ -10,11 +10,11 @@ export default function NewTeam() {
           <legend>Team details</legend>
           <p>
             <label htmlFor="team-name">Team name</label>
-            <input id="team-name" name="team-name" required placeholder="e.g. Esports Team" />
+            <input className="form-control" id="team-name" name="team-name" required placeholder="e.g. Esports Team" />
           </p>
           <p>
             <label htmlFor="region">Riot region</label>
-            <select id="region" name="region">
+            <select className="form-select" id="region" name="region">
               <option value="">Choose a region</option>
               <option value="na">North America</option>
               <option value="euw">Europe West</option>
@@ -27,11 +27,11 @@ export default function NewTeam() {
           <legend>First player (optional)</legend>
           <p>
             <label htmlFor="player-name">Player display name</label>
-            <input id="player-name" name="player-name" placeholder="Summoner name" />
+            <input className="form-control" id="player-name" name="player-name" placeholder="Summoner name" />
           </p>
           <p>
             <label htmlFor="position">Starting position</label>
-            <select id="position" name="position">
+            <select className="form-select" id="position" name="position">
               <option value="">Choose a position</option>
               <option>Top</option>
               <option>Jungle</option>
