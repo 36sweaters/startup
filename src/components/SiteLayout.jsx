@@ -34,6 +34,8 @@ export default function SiteLayout({ children }) {
         <p>
           <strong>Riley Morgan</strong>
           {' · '}
+          <a href="https://github.com/36sweaters/startup">GitHub repository</a>
+          {' · '}
           {user ? `Demo coach: ${user.displayName}` : 'TeamView demo'}
           {user && (
             <>
