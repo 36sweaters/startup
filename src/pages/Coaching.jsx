@@ -12,6 +12,11 @@ export default function Coaching() {
   const [message, setMessage] = useState('');
   const team = teams.find((item) => item.id === teamId);
   const teamPlans = plans.filter((plan) => plan.teamId === teamId);
+  const coachingPrompts = [
+    { recipient: 'Jungle', focus: 'Review early pathing and first objective setup.' },
+    { recipient: 'Mid', focus: 'Practice Viktor matchups and safe wave management.' },
+    { recipient: 'Bottom', focus: 'Review recent win-rate trend and teamfight positioning.' },
+  ];
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -51,11 +56,16 @@ export default function Coaching() {
       <section aria-labelledby="notes-heading">
         <h2 id="notes-heading">Suggested coaching prompts</h2>
         <ul>
-          <li><strong>Jungle:</strong> Review early pathing and first objective setup.</li>
-          <li><strong>Mid:</strong> Practice Viktor matchups and safe wave management.</li>
-          <li><strong>Bottom:</strong> Review recent win-rate trend and teamfight positioning.</li>
+          {coachingPrompts.map((prompt) => (
+            <li key={prompt.recipient}>
+              <strong>{prompt.recipient}:</strong>{' '}
+              <button className="btn btn-link p-0 align-baseline" type="button" onClick={() => setFocus(prompt.focus)}>
+                {prompt.focus}
+              </button>
+            </li>
+          ))}
         </ul>
-        <p>Select a prompt, edit it into an actionable goal, and save it below.</p>
+        <p>Click a prompt to copy it into the practice-plan form, then edit or save it.</p>
       </section>
 
       <section aria-labelledby="plan-heading">

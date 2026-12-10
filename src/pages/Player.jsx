@@ -78,34 +78,36 @@ export default function Player() {
         <p className="alert alert-info">This team has no players yet. Add a player from the team dashboard.</p>
       )}
 
-      <section aria-labelledby="champions-heading">
-        <h2 id="champions-heading">AJ1 champion performance</h2>
-        <table className="table table-hover align-middle">
-          <caption>Example champion trends, not retrieved from Riot</caption>
-          <thead>
-            <tr>
-              <th scope="col">Champion</th>
-              <th scope="col">Recent games</th>
-              <th scope="col">Win rate</th>
-              <th scope="col">Coaching observation</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Aatrox</th>
-              <td>8</td>
-              <td>63%</td>
-              <td>Comfort pick; keep reviewing mid-game objective setups.</td>
-            </tr>
-            <tr>
-              <th scope="row">Gnar</th>
-              <td>5</td>
-              <td>40%</td>
-              <td>Review transformation timing before major fights.</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      {player?.id === 'aj1' && (
+        <section aria-labelledby="champions-heading">
+          <h2 id="champions-heading">AJ1 champion performance</h2>
+          <table className="table table-hover align-middle">
+            <caption>Example champion trends, not retrieved from Riot</caption>
+            <thead>
+              <tr>
+                <th scope="col">Champion</th>
+                <th scope="col">Recent games</th>
+                <th scope="col">Win rate</th>
+                <th scope="col">Coaching observation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Aatrox</th>
+                <td>8</td>
+                <td>63%</td>
+                <td>Comfort pick; keep reviewing mid-game objective setups.</td>
+              </tr>
+              <tr>
+                <th scope="row">Gnar</th>
+                <td>5</td>
+                <td>40%</td>
+                <td>Review transformation timing before major fights.</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      )}
 
       <section aria-labelledby="api-heading">
         <h2 id="api-heading">Third-party data mock</h2>

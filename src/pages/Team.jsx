@@ -62,7 +62,7 @@ export default function Team() {
       <header>
         <h1>{team.name}</h1>
         <p>Roster overview · Ranked Solo/Duo · Region: {team.region}</p>
-        <p><Link to="/teams">Back to my teams</Link> · <Link to="/new-team">Add or manage players</Link> · <Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Open coaching workspace</Link></p>
+        <p><Link to="/teams">Back to my teams</Link> · <a href="#add-player">Add a player</a> · <Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Open coaching workspace</Link></p>
         <img src="/team-banner.svg" width="960" height="320" alt="Illustration of a connected five-player strategy path" />
       </header>
 
@@ -111,7 +111,7 @@ export default function Team() {
             {filteredPlayers.length === 0 && <tr><td colSpan="8">No players match this filter.</td></tr>}
           </tbody>
         </table>
-        <h3>Add a player</h3>
+        <h3 id="add-player">Add a player</h3>
         <form className="row g-3" onSubmit={handleAddPlayer}>
           <div className="col-md-7">
             <label htmlFor="new-player-name">Player display name</label>
