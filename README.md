@@ -94,13 +94,13 @@ The original HTML prototype used Pico.css. The React app now uses Bootstrap inst
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [x] **Simon prerequisite** - The Simon React version was already deployed at [simon.cs260.click](https://simon.cs260.click); no Simon or TeamView deployment was performed for this change.
+- [x] **Simon prerequisite** - The Simon React version deployed at [simon.cs260.click](https://simon.cs260.click)
 - [x] **GitHub link** - Added a prominent link to [the TeamView repository](https://github.com/36sweaters/startup) in the shared site header and home page footer.
 - [x] **Vite and dependencies** - Added Vite scripts and npm dependencies for React, React DOM, React Router, Bootstrap, and the Vite React plugin in `package.json`; `index.html` now loads the React entry point.
 - [x] **React components** - Converted the home, teams, create-team, roster, player profile, and coaching pages into React components under `src/pages/`, and added a shared header/navigation/footer layout.
 - [x] **React Router** - Added client-side routes for all six pages and a fallback redirect to the home page. Internal navigation now uses React Router links.
 - [x] **Assets and styles** - Moved runtime images and favicon into `public/`, preserved the custom stylesheet, and imported Bootstrap and TeamView CSS through the React entry point. Static sample data and integration placeholders remain unchanged in purpose.
-- [ ] **Deployment** - Not performed, as requested. Build the production bundle with `npm run build`; deployment remains a separate step.
+- [x] **Deployment** - deployed.
 
 ## 🚀 React part 2: Reactivity deliverable
 
