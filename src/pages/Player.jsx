@@ -63,12 +63,21 @@ export default function Player() {
             <>
               <PlayerSummary player={player} />
               <section aria-labelledby="mock-profile-heading">
-                <h2 id="mock-profile-heading">Sample profile refresh</h2>
-                <p>Refresh simulates a response from the future Riot API service; it does not contact Riot.</p>
-                <button className="btn btn-outline-primary" type="button" onClick={() => { refreshPlayerData(team.id, player.id); setMessage(`Sample profile refreshed for ${player.name}.`); }}>
-                  Refresh mock profile
+                <h2 id="mock-profile-heading">Riot account</h2>
+                <p>Refresh rechecks this linked Riot account through the backend. Rank data requires a separate Riot platform endpoint.</p>
+                <button className="btn btn-outline-primary" type="button" disabled={!player.riotAccount} onClick={async () => {
+                  setMessage('');
+                  try {
+                    await refreshPlayerData(team.id, player.id);
+                    setMessage(`Riot account refreshed for ${player.riotAccount.riotId}.`);
+                  } catch (requestError) {
+                    setMessage(requestError.message);
+                  }
+                }}>
+                  Refresh Riot account
                 </button>
-                <p className="mt-2">Last refreshed: {player.lastRiotRefresh ? new Date(player.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
+                <p className="mt-2">Riot ID: {player.riotAccount?.riotId ?? 'No Riot account linked'}</p>
+                <p>Last refreshed: {player.lastRiotRefresh ? new Date(player.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
                 {message && <p role="status">{message}</p>}
               </section>
             </>
@@ -110,8 +119,8 @@ export default function Player() {
       )}
 
       <section aria-labelledby="api-heading">
-        <h2 id="api-heading">Third-party data mock</h2>
-        <p>The profile refresh button updates local mock metadata to demonstrate the future Riot API interaction. No external API request is made.</p>
+        <h2 id="api-heading">Riot account service</h2>
+        <p>TeamView's backend requests Riot account data so the Riot API key is not exposed to the browser. Account name and tag are verified at the time the player is added.</p>
       </section>
 
       <p><Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>

@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 import { Link } from 'react-router-dom';
 
 export default function Teams() {
   const { teams, removeTeam } = useApp();
+  const [error, setError] = useState('');
 
-  function handleRemove(team) {
+  async function handleRemove(team) {
     if (window.confirm(`Remove ${team.name} and its saved coaching plans?`)) {
-      removeTeam(team.id);
+      setError('');
+      try {
+        await removeTeam(team.id);
+      } catch (requestError) {
+        setError(requestError.message);
+      }
     }
   }
 
@@ -22,6 +29,7 @@ export default function Teams() {
 
       <section aria-labelledby="teams-heading">
         <h2 id="teams-heading">Team list</h2>
+        {error && <p className="alert alert-danger" role="alert">{error}</p>}
         <table className="table table-hover align-middle">
           <caption>Your teams saved in this browser</caption>
           <thead>

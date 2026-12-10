@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "TeamView service",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/service/index.js",
+      "cwd": "${workspaceFolder}/service",
+      "envFile": "${workspaceFolder}/service/.env",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

@@ -3,20 +3,31 @@ import { useState } from 'react';
 import { useApp } from '../context/AppContext.jsx';
 
 export default function Home() {
-  const { user, login } = useApp();
-  const [displayName, setDisplayName] = useState(user?.displayName ?? 'Riley Morgan');
-  const [loginMessage, setLoginMessage] = useState('');
+  const { user, login, register, error: serviceError } = useApp();
+  const [mode, setMode] = useState('login');
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function handleLogin(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    const name = displayName.trim();
-    if (!name) {
-      setLoginMessage('Enter a display name to start the demo session.');
-      return;
+    setMessage('');
+    setBusy(true);
+    try {
+      const credentials = { email: email.trim(), password };
+      if (mode === 'register') {
+        await register({ ...credentials, displayName: displayName.trim() });
+      } else {
+        await login(credentials);
+      }
+      setPassword('');
+    } catch (authError) {
+      setMessage(authError.message);
+    } finally {
+      setBusy(false);
     }
-
-    login(name);
-    setLoginMessage(`Demo session started for ${name}.`);
   }
 
   return (
@@ -34,26 +45,39 @@ export default function Home() {
       <section className="login-panel" aria-labelledby="login-heading">
         <h2 id="login-heading">Coach login</h2>
         {user ? (
-          <p className="alert alert-success" role="status">Signed in to the local demo as <strong>{user.displayName}</strong>. Use the header button to sign out.</p>
+          <p className="alert alert-success" role="status">Signed in as <strong>{user.displayName}</strong>. Team data is protected by your account.</p>
         ) : (
-          <form onSubmit={handleLogin}>
-            <p>
-              <label htmlFor="display-name">Display name</label>
-              <input
-                className="form-control"
-                id="display-name"
-                name="display-name"
-                autoComplete="name"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                required
-              />
+          <>
+            <p>{mode === 'register' ? 'Create an account to save your team data.' : 'Sign in to manage teams, players, and coaching plans.'}</p>
+            <form onSubmit={handleSubmit}>
+              {mode === 'register' && (
+                <p>
+                  <label htmlFor="display-name">Display name</label>
+                  <input className="form-control" id="display-name" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength="80" required />
+                </p>
+              )}
+              <p>
+                <label htmlFor="email">Email</label>
+                <input className="form-control" id="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength="254" required />
+              </p>
+              <p>
+                <label htmlFor="password">Password</label>
+                <input className="form-control" id="password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} minLength="8" maxLength="128" required />
+              </p>
+              <button className="btn btn-primary" type="submit" disabled={busy}>
+                {busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}
+              </button>
+            </form>
+            <p className="mt-3">
+              {mode === 'register' ? 'Already have an account?' : 'New to TeamView?'}{' '}
+              <button className="btn btn-link p-0 align-baseline" type="button" onClick={() => { setMode(mode === 'register' ? 'login' : 'register'); setMessage(''); }}>
+                {mode === 'register' ? 'Sign in' : 'Create an account'}
+              </button>
             </p>
-            <button className="btn btn-primary" type="submit">Start demo session</button>
-          </form>
+          </>
         )}
-        {loginMessage && <p role="status">{loginMessage}</p>}
-        <p>This is a mock session stored in this browser; it does not authenticate an account or send credentials to a server.</p>
+        {(message || serviceError) && <p className="alert alert-danger" role="alert">{message || serviceError}</p>}
+        <p>Passwords are hashed by the backend and are never saved in browser storage.</p>
       </section>
 
       <section aria-labelledby="features-heading">

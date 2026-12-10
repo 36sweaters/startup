@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import LiveActivity from '../components/LiveActivity.jsx';
-import { createId, useApp } from '../context/AppContext.jsx';
+import { useApp } from '../context/AppContext.jsx';
 
 export default function Team() {
   const { teams, addPlayer, removePlayer, refreshTeamData } = useApp();
   const [searchParams] = useSearchParams();
   const teamId = searchParams.get('teamId');
   const team = teams.find((item) => item.id === teamId) ?? teams[0];
-  const [playerName, setPlayerName] = useState('');
+  const [riotId, setRiotId] = useState('');
+  const [routingRegion, setRoutingRegion] = useState('americas');
   const [position, setPosition] = useState('Top');
   const [query, setQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('all');
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   if (!team) {
     return (
@@ -30,30 +32,48 @@ export default function Team() {
     (positionFilter === 'all' || player.position === positionFilter)
   ));
 
-  function handleAddPlayer(event) {
+  async function handleAddPlayer(event) {
     event.preventDefault();
-    const name = playerName.trim();
-    if (!name) {
-      setMessage('Enter a player display name.');
+    const accountId = riotId.trim();
+    if (!accountId) {
+      setError('Enter the player Riot ID in gameName#tagLine format.');
       return;
     }
 
-    addPlayer(team.id, {
-      id: createId('player'),
-      name,
-      position,
-      rank: 'Unranked',
-      trend: 'No sample data',
-      focus: 'No coaching focus yet',
-    });
-    setPlayerName('');
-    setMessage(`${name} was added to the roster.`);
+    setError('');
+    setMessage('');
+    setBusy(true);
+    try {
+      const player = await addPlayer(team.id, { riotId: accountId, routingRegion, position });
+      setRiotId('');
+      setMessage(`Verified ${player.riotAccount.riotId} with Riot and added them as ${position}.`);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function handleRemovePlayer(player) {
+  async function handleRemovePlayer(player) {
     if (window.confirm(`Remove ${player.name} from ${team.name}?`)) {
-      removePlayer(team.id, player.id);
-      setMessage(`${player.name} was removed from the roster.`);
+      setError('');
+      try {
+        await removePlayer(team.id, player.id);
+        setMessage(`${player.name} was removed from the roster.`);
+      } catch (requestError) {
+        setError(requestError.message);
+      }
+    }
+  }
+
+  async function handleRefreshTeam() {
+    setError('');
+    setMessage('');
+    try {
+      const updatedTeam = await refreshTeamData(team.id);
+      setMessage(`Verified ${updatedTeam.players.filter((player) => player.riotAccount).length} Riot account(s).`);
+    } catch (requestError) {
+      setError(requestError.message);
     }
   }
 
@@ -101,8 +121,8 @@ export default function Team() {
                 <th scope="row">{player.position}</th>
                 <td>{player.name}</td>
                 <td><img src="/player-avatar.svg" width="48" height="48" alt="" /></td>
-                <td>{player.rank}</td>
-                <td>{player.trend}</td>
+                <td>{player.riotAccount ? 'Rank data not loaded' : player.rank}</td>
+                <td>{player.riotAccount ? player.riotAccount.riotId : player.trend}</td>
                 <td>{player.focus}</td>
                 <td><Link to={`/player?teamId=${encodeURIComponent(team.id)}&playerId=${encodeURIComponent(player.id)}`}>View player</Link></td>
                 <td><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => handleRemovePlayer(player)}>Remove</button></td>
@@ -114,29 +134,39 @@ export default function Team() {
         <h3 id="add-player">Add a player</h3>
         <form className="row g-3" onSubmit={handleAddPlayer}>
           <div className="col-md-7">
-            <label htmlFor="new-player-name">Player display name</label>
-            <input className="form-control" id="new-player-name" value={playerName} onChange={(event) => setPlayerName(event.target.value)} required />
+            <label htmlFor="new-player-riot-id">Riot ID</label>
+            <input className="form-control" id="new-player-riot-id" value={riotId} onChange={(event) => setRiotId(event.target.value)} placeholder="36sweaters#NA1" required />
+            <small className="form-text">Use the current Riot ID, including the # tag line.</small>
           </div>
-          <div className="col-md-3">
+          <div className="col-md-5">
+            <label htmlFor="riot-routing-region">Riot account region</label>
+            <select className="form-select" id="riot-routing-region" value={routingRegion} onChange={(event) => setRoutingRegion(event.target.value)}>
+              <option value="americas">Americas (North/South America)</option>
+              <option value="europe">Europe</option>
+              <option value="asia">Asia (Korea/Japan)</option>
+              <option value="sea">Southeast Asia/Oceania</option>
+            </select>
+          </div>
+          <div className="col-md-8">
             <label htmlFor="new-player-position">Position</label>
             <select className="form-select" id="new-player-position" value={position} onChange={(event) => setPosition(event.target.value)}>
               {['Top', 'Jungle', 'Mid', 'Bottom', 'Support', 'Substitute'].map((role) => <option key={role}>{role}</option>)}
             </select>
           </div>
-          <div className="col-md-2 d-flex align-items-end">
-            <button className="btn btn-primary" type="submit">Add player</button>
+          <div className="col-md-4 d-flex align-items-end">
+            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Looking up Riot ID…' : 'Find account and add player'}</button>
           </div>
         </form>
+        {error && <p className="alert alert-danger mt-3" role="alert">{error}</p>}
         {message && <p className="mt-3" role="status">{message}</p>}
       </section>
 
       <section aria-labelledby="riot-heading">
-        <h2 id="riot-heading">Mock Riot API data</h2>
-        <p>Refresh simulates a service response. No Riot API request is sent, and sample rank and LP values are not live data.</p>
-        <button className="btn btn-outline-primary" type="button" onClick={() => { refreshTeamData(team.id); setMessage('Sample Riot profile data refreshed.'); }}>
-          Refresh sample Riot data
+        <h2 id="riot-heading">Riot account verification</h2>
+        <p>New accounts are verified by the backend with Riot Account-V1. The API key remains on the server and is never sent to the browser.</p>
+        <button className="btn btn-outline-primary" type="button" onClick={handleRefreshTeam} disabled={busy || !team.players.some((player) => player.riotAccount)}>
+          Refresh linked Riot accounts
         </button>
-        <p className="mt-2">Last mock refresh: {team.lastRiotRefresh ? new Date(team.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
         <p><a href="https://developer.riotgames.com/">Riot Games developer portal</a></p>
       </section>
 

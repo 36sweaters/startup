@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
 
@@ -21,7 +21,17 @@ const pageTitles = {
 
 export default function SiteLayout({ children }) {
   const { pathname } = useLocation();
-  const { user, logout, storageError } = useApp();
+  const { user, logout, error } = useApp();
+  const [logoutError, setLogoutError] = useState('');
+
+  async function handleLogout() {
+    setLogoutError('');
+    try {
+      await logout();
+    } catch (requestError) {
+      setLogoutError(requestError.message);
+    }
+  }
 
   useEffect(() => {
     document.title = pageTitles[pathname] ?? 'TeamView';
@@ -40,7 +50,7 @@ export default function SiteLayout({ children }) {
           {user && (
             <>
               {' · '}
-              <button className="btn btn-sm btn-outline-light" type="button" onClick={logout}>Sign out</button>
+              <button className="btn btn-sm btn-outline-light" type="button" onClick={handleLogout}>Sign out</button>
             </>
           )}
         </p>
@@ -56,7 +66,7 @@ export default function SiteLayout({ children }) {
       </header>
 
       <main className="page-content">
-        {storageError && <p className="alert alert-warning" role="alert">{storageError}</p>}
+        {(error || logoutError) && <p className="alert alert-warning" role="alert">{logoutError || error}</p>}
         {children}
       </main>
 

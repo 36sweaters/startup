@@ -1,218 +1,182 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { createDefaultData } from '../data/demoData.js';
+import { apiFetch } from '../api.js';
 
-const STORAGE_KEY = 'teamview-reactivity-v1';
 const AppContext = createContext(null);
 
-function loadSavedData() {
-  const defaults = createDefaultData();
-
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (!saved) {
-      return { data: defaults, error: '' };
-    }
-
-    const parsed = JSON.parse(saved);
-    if (
-      !parsed ||
-      !Array.isArray(parsed.teams) ||
-      !Array.isArray(parsed.plans) ||
-      !Array.isArray(parsed.activities)
-    ) {
-      throw new Error('Saved TeamView data has an unexpected format.');
-    }
-
-    return {
-      data: { ...defaults, ...parsed },
-      error: '',
-    };
-  } catch (error) {
-    console.error('Could not load TeamView data from local storage.', error);
-    return {
-      data: defaults,
-      error: 'Saved browser data could not be read. The demo is using fresh sample data.',
-    };
-  }
-}
-
-export function createId(prefix) {
+function createId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function addActivityToData(data, message) {
-  return {
-    ...data,
-    activities: [
-      { id: createId('activity'), message, createdAt: new Date().toISOString() },
-      ...data.activities,
-    ].slice(0, 20),
-  };
-}
-
 export function AppProvider({ children }) {
-  const [loaded] = useState(loadSavedData);
-  const [data, setData] = useState(loaded.data);
-  const [storageError, setStorageError] = useState(loaded.error);
-  const [hasChanges, setHasChanges] = useState(false);
+  const [user, setUser] = useState(null);
+  const [teams, setTeams] = useState([]);
+  const [plans, setPlans] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!hasChanges) {
-      return;
-    }
-
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      setStorageError('');
-    } catch (error) {
-      console.error('Could not save TeamView data to local storage.', error);
-      setStorageError('Changes are active for this session but could not be saved in this browser.');
-    }
-  }, [data, hasChanges]);
-
-  const updateData = useCallback((update) => {
-    setData((current) => update(current));
-    setHasChanges(true);
+  const loadWorkspace = useCallback(async () => {
+    const [nextTeams, nextPlans, nextActivities] = await Promise.all([
+      apiFetch('/api/teams'),
+      apiFetch('/api/plans'),
+      apiFetch('/api/activity'),
+    ]);
+    setTeams(nextTeams);
+    setPlans(nextPlans);
+    setActivities(nextActivities);
   }, []);
 
-  const login = useCallback((displayName) => {
-    updateData((current) => ({
-      ...current,
-      user: { displayName, signedInAt: new Date().toISOString() },
-    }));
-    updateData((current) => addActivityToData(current, `${displayName} started a demo session.`));
-  }, [updateData]);
+  const refreshActivity = useCallback(async () => {
+    setActivities(await apiFetch('/api/activity'));
+  }, []);
 
-  const logout = useCallback(() => {
-    updateData((current) => ({
-      ...current,
-      user: null,
-    }));
-  }, [updateData]);
+  useEffect(() => {
+    let active = true;
 
-  const addTeam = useCallback((team) => {
-    updateData((current) => ({
-      ...current,
-      teams: [team, ...current.teams],
-    }));
-    updateData((current) => addActivityToData(current, `${team.name} was added to the team list.`));
-  }, [updateData]);
-
-  const removeTeam = useCallback((teamId) => {
-    updateData((current) => {
-      const team = current.teams.find((item) => item.id === teamId);
-      return {
-        ...current,
-        teams: current.teams.filter((item) => item.id !== teamId),
-        plans: current.plans.filter((plan) => plan.teamId !== teamId),
-        activities: team
-          ? [{ id: createId('activity'), message: `${team.name} was removed.`, createdAt: new Date().toISOString() }, ...current.activities].slice(0, 20)
-          : current.activities,
-      };
-    });
-  }, [updateData]);
-
-  const addPlayer = useCallback((teamId, player) => {
-    updateData((current) => ({
-      ...current,
-      teams: current.teams.map((team) => (
-        team.id === teamId
-          ? { ...team, players: [...team.players, player], updatedAt: new Date().toISOString() }
-          : team
-      )),
-    }));
-    updateData((current) => addActivityToData(current, `${player.name} joined the roster.`));
-  }, [updateData]);
-
-  const removePlayer = useCallback((teamId, playerId) => {
-    updateData((current) => {
-      const team = current.teams.find((item) => item.id === teamId);
-      const player = team?.players.find((item) => item.id === playerId);
-      return {
-        ...current,
-        teams: current.teams.map((item) => (
-          item.id === teamId
-            ? {
-              ...item,
-              players: item.players.filter((member) => member.id !== playerId),
-              updatedAt: new Date().toISOString(),
-            }
-            : item
-        )),
-        activities: player
-          ? [{ id: createId('activity'), message: `${player.name} was removed from ${team.name}.`, createdAt: new Date().toISOString() }, ...current.activities].slice(0, 20)
-          : current.activities,
-      };
-    });
-  }, [updateData]);
-
-  const refreshTeamData = useCallback((teamId) => {
-    updateData((current) => {
-      const team = current.teams.find((item) => item.id === teamId);
-      if (!team) {
-        return current;
+    async function initialize() {
+      try {
+        const { user: currentUser } = await apiFetch('/api/auth/me');
+        if (!active) {
+          return;
+        }
+        setUser(currentUser);
+        if (currentUser) {
+          await loadWorkspace();
+        }
+      } catch (loadError) {
+        if (active) {
+          console.error('Could not connect to the TeamView service.', loadError);
+          setError(loadError.message);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
+    }
 
-      const refreshedAt = new Date().toISOString();
-      return addActivityToData({
-        ...current,
-        teams: current.teams.map((item) => (
-          item.id === teamId ? { ...item, updatedAt: refreshedAt, lastRiotRefresh: refreshedAt } : item
-        )),
-      }, `Mock Riot data refreshed for ${team.name}.`);
+    initialize();
+    return () => {
+      active = false;
+    };
+  }, [loadWorkspace]);
+
+  const authenticate = useCallback(async (endpoint, credentials) => {
+    const { user: authenticatedUser } = await apiFetch(endpoint, {
+      method: 'POST',
+      body: credentials,
     });
-  }, [updateData]);
+    setUser(authenticatedUser);
+    setError('');
+    await loadWorkspace();
+    return authenticatedUser;
+  }, [loadWorkspace]);
 
-  const refreshPlayerData = useCallback((teamId, playerId) => {
-    updateData((current) => {
-      const refreshedAt = new Date().toISOString();
-      const team = current.teams.find((item) => item.id === teamId);
-      const player = team?.players.find((item) => item.id === playerId);
-      if (!team || !player) {
-        return current;
-      }
+  const login = useCallback((credentials) => (
+    authenticate('/api/auth/login', credentials)
+  ), [authenticate]);
 
-      return addActivityToData({
-        ...current,
-        teams: current.teams.map((item) => (
-          item.id === teamId
-            ? {
-              ...item,
-              updatedAt: refreshedAt,
-              players: item.players.map((member) => (
-                member.id === playerId ? { ...member, lastRiotRefresh: refreshedAt } : member
-              )),
-            }
-            : item
-        )),
-      }, `Mock Riot profile refreshed for ${player.name}.`);
+  const register = useCallback((credentials) => (
+    authenticate('/api/auth/register', credentials)
+  ), [authenticate]);
+
+  const logout = useCallback(async () => {
+    await apiFetch('/api/auth/logout', { method: 'POST' });
+    setUser(null);
+    setTeams([]);
+    setPlans([]);
+    setActivities([]);
+  }, []);
+
+  const createTeam = useCallback(async (team) => {
+    const createdTeam = await apiFetch('/api/teams', { method: 'POST', body: team });
+    setTeams((current) => [createdTeam, ...current]);
+    await refreshActivity();
+    return createdTeam;
+  }, [refreshActivity]);
+
+  const removeTeam = useCallback(async (teamId) => {
+    await apiFetch(`/api/teams/${encodeURIComponent(teamId)}`, { method: 'DELETE' });
+    setTeams((current) => current.filter((team) => team.id !== teamId));
+    setPlans((current) => current.filter((plan) => plan.teamId !== teamId));
+    await refreshActivity();
+  }, [refreshActivity]);
+
+  const addPlayer = useCallback(async (teamId, player) => {
+    const createdPlayer = await apiFetch(`/api/teams/${encodeURIComponent(teamId)}/players`, {
+      method: 'POST',
+      body: player,
     });
-  }, [updateData]);
+    setTeams((current) => current.map((team) => (
+      team.id === teamId
+        ? { ...team, players: [...team.players, createdPlayer], updatedAt: createdPlayer.createdAt }
+        : team
+    )));
+    await refreshActivity();
+    return createdPlayer;
+  }, [refreshActivity]);
 
-  const savePlan = useCallback((plan) => {
-    updateData((current) => addActivityToData({
-      ...current,
-      plans: [plan, ...current.plans],
-    }, `Coaching plan saved for ${plan.recipientName}.`));
-  }, [updateData]);
+  const removePlayer = useCallback(async (teamId, playerId) => {
+    await apiFetch(`/api/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(playerId)}`, {
+      method: 'DELETE',
+    });
+    setTeams((current) => current.map((team) => (
+      team.id === teamId
+        ? { ...team, players: team.players.filter((player) => player.id !== playerId) }
+        : team
+    )));
+    await refreshActivity();
+  }, [refreshActivity]);
 
-  const removePlan = useCallback((planId) => {
-    updateData((current) => ({
-      ...current,
-      plans: current.plans.filter((plan) => plan.id !== planId),
-    }));
-  }, [updateData]);
+  const refreshTeamData = useCallback(async (teamId) => {
+    const refreshedTeam = await apiFetch(`/api/teams/${encodeURIComponent(teamId)}/refresh`, {
+      method: 'POST',
+    });
+    setTeams((current) => current.map((team) => (team.id === teamId ? refreshedTeam : team)));
+    await refreshActivity();
+    return refreshedTeam;
+  }, [refreshActivity]);
 
-  const addActivity = useCallback((message) => {
-    updateData((current) => addActivityToData(current, message));
-  }, [updateData]);
+  const refreshPlayerData = useCallback(async (teamId, playerId) => {
+    const refreshedPlayer = await apiFetch(
+      `/api/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(playerId)}/refresh`,
+      { method: 'POST' },
+    );
+    setTeams((current) => current.map((team) => (
+      team.id === teamId
+        ? {
+          ...team,
+          players: team.players.map((player) => (player.id === playerId ? refreshedPlayer : player)),
+        }
+        : team
+    )));
+    await refreshActivity();
+    return refreshedPlayer;
+  }, [refreshActivity]);
+
+  const savePlan = useCallback(async (plan) => {
+    const createdPlan = await apiFetch('/api/plans', { method: 'POST', body: plan });
+    setPlans((current) => [createdPlan, ...current]);
+    await refreshActivity();
+    return createdPlan;
+  }, [refreshActivity]);
+
+  const removePlan = useCallback(async (planId) => {
+    await apiFetch(`/api/plans/${encodeURIComponent(planId)}`, { method: 'DELETE' });
+    setPlans((current) => current.filter((plan) => plan.id !== planId));
+  }, []);
 
   const value = useMemo(() => ({
-    ...data,
-    storageError,
+    user,
+    teams,
+    plans,
+    activities,
+    loading,
+    error,
     login,
+    register,
     logout,
-    addTeam,
+    createTeam,
     removeTeam,
     addPlayer,
     removePlayer,
@@ -220,13 +184,19 @@ export function AppProvider({ children }) {
     refreshPlayerData,
     savePlan,
     removePlan,
-    addActivity,
+    refreshActivity,
+    createId,
   }), [
-    data,
-    storageError,
+    user,
+    teams,
+    plans,
+    activities,
+    loading,
+    error,
     login,
+    register,
     logout,
-    addTeam,
+    createTeam,
     removeTeam,
     addPlayer,
     removePlayer,
@@ -234,7 +204,7 @@ export function AppProvider({ children }) {
     refreshPlayerData,
     savePlan,
     removePlan,
-    addActivity,
+    refreshActivity,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

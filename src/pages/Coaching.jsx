@@ -10,6 +10,8 @@ export default function Coaching() {
   const [recipientId, setRecipientId] = useState('team');
   const [focus, setFocus] = useState('');
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const team = teams.find((item) => item.id === teamId);
   const teamPlans = plans.filter((plan) => plan.teamId === teamId);
   const coachingPrompts = [
@@ -18,28 +20,26 @@ export default function Coaching() {
     { recipient: 'Bottom', focus: 'Review recent win-rate trend and teamfight positioning.' },
   ];
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const cleanFocus = focus.trim();
     if (!team || !cleanFocus) {
-      setMessage('Choose a team and enter a practice focus before saving.');
+      setError('Choose a team and enter a practice focus before saving.');
       return;
     }
 
-    const recipient = team.players.find((player) => player.id === recipientId);
-    const recipientName = recipient ? `${recipient.name} — ${recipient.position}` : 'Entire team';
-    savePlan({
-      id: createId('plan'),
-      teamId: team.id,
-      teamName: team.name,
-      recipientId,
-      recipientName,
-      focus: cleanFocus,
-      createdAt: new Date().toISOString(),
-      shared: true,
-    });
-    setFocus('');
-    setMessage(`Plan saved locally and added to the mock Discord outbox for ${recipientName}.`);
+    setError('');
+    setMessage('');
+    setBusy(true);
+    try {
+      const plan = await savePlan({ teamId: team.id, recipientId, focus: cleanFocus });
+      setFocus('');
+      setMessage(`Plan saved for ${plan.recipientName}. Discord sharing is not connected.`);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -90,7 +90,8 @@ export default function Coaching() {
             <label htmlFor="coaching-plan">Practice focus</label>
             <textarea className="form-control" id="coaching-plan" value={focus} onChange={(event) => setFocus(event.target.value)} rows="5" placeholder="Describe one actionable goal for the next practice" required />
           </p>
-          <button className="btn btn-primary" type="submit" disabled={!team}>Save and share mock plan</button>
+          {error && <p className="alert alert-danger" role="alert">{error}</p>}
+          <button className="btn btn-primary" type="submit" disabled={!team || busy}>{busy ? 'Saving…' : 'Save coaching plan'}</button>
         </form>
         {message && <p className="mt-3" role="status">{message}</p>}
       </section>
@@ -104,16 +105,24 @@ export default function Coaching() {
                 <div>
                   <strong>{plan.recipientName}</strong>
                   <p className="mb-1">{plan.focus}</p>
-                  <small>{new Date(plan.createdAt).toLocaleString()} · Mock Discord share queued</small>
+                  <small>{new Date(plan.createdAt).toLocaleString()} · Discord sharing not connected</small>
                 </div>
-                <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => removePlan(plan.id)}>Delete</button>
+                <button className="btn btn-sm btn-outline-danger" type="button" onClick={async () => {
+                  setError('');
+                  try {
+                    await removePlan(plan.id);
+                  } catch (requestError) {
+                    setError(requestError.message);
+                  }
+                }}>Delete</button>
               </li>
             ))}
           </ul>
         ) : (
           <p>No plans saved for this team yet.</p>
         )}
-        <p className="mt-3">Plans are saved only in this browser. Discord sharing is represented by a local outbox message.</p>
+        {error && <p className="alert alert-danger mt-3" role="alert">{error}</p>}
+        <p className="mt-3">Plans are saved in the TeamView service. Discord sharing is a future integration and is not simulated as sent.</p>
       </section>
 
       <LiveActivity />
