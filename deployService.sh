@@ -13,7 +13,7 @@ if [[ -z "$key" || -z "$hostname" || -z "$service" ]]; then
     exit 1
 fi
 
-printf "\n----> Deploying React bundle $service to $hostname with $key\n"
+printf "\n----> Deploying React bundle $service to $hostname\n"
 
 # Step 1
 printf "\n----> Build the distribution package\n"
@@ -28,6 +28,12 @@ cp service/*.json build
 # Step 2
 printf "\n----> Clearing out previous distribution on the target\n"
 ssh -i "$key" ubuntu@$hostname << ENDSSH
+mkdir -p /home/ubuntu/.config/${service}
+chmod 700 /home/ubuntu/.config/${service}
+if [ -f services/${service}/.env ]; then
+    cp services/${service}/.env /home/ubuntu/.config/${service}/.env
+    chmod 600 /home/ubuntu/.config/${service}/.env
+fi
 rm -rf services/${service}
 mkdir -p services/${service}
 ENDSSH
@@ -41,8 +47,12 @@ printf "\n----> Deploy the service on the target\n"
 ssh -i "$key" ubuntu@$hostname << ENDSSH
 bash -i
 cd services/${service}
+if [ -f /home/ubuntu/.config/${service}/.env ]; then
+    cp /home/ubuntu/.config/${service}/.env .env
+    chmod 600 .env
+fi
 npm install
-pm2 restart ${service}
+pm2 restart ${service} --update-env
 ENDSSH
 
 # Step 5

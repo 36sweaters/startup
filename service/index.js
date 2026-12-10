@@ -159,7 +159,7 @@ async function createSession(user, response) {
 async function riotRequest(url) {
   const apiKey = process.env.RIOT_API_KEY?.trim();
   if (!apiKey) {
-    throw apiError(503, 'Riot API is not configured. Set RIOT_API_KEY in service/.env and restart the service.');
+    throw apiError(503, 'Riot API is not configured. Set RIOT_API_KEY in the backend service environment and restart the service.');
   }
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);

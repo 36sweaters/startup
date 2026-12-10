@@ -42,7 +42,7 @@ export default function SiteLayout({ children }) {
       <header className="site-header">
         <p><Link to="/">TeamView</Link></p>
         <p>
-          <strong>Riley Morgan</strong>
+          <strong>Carter Behrend</strong>
           {' · '}
           <a href="https://github.com/36sweaters/startup">GitHub repository</a>
           {' · '}
@@ -71,7 +71,7 @@ export default function SiteLayout({ children }) {
       </main>
 
       <footer className="site-footer">
-        <p>Built by Riley Morgan. TeamView is an independent coaching prototype; Riot Games and League of Legends are not affiliated with this project.</p>
+        <p>Built by Carter Behrend. TeamView is an independent coaching prototype; Riot Games and League of Legends are not affiliated with this project.</p>
         <p><a href="https://github.com/36sweaters/startup">View TeamView on GitHub</a></p>
       </footer>
     </>
