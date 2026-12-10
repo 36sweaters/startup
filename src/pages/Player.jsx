@@ -9,7 +9,7 @@ function PlayerSummary({ player }) {
       <dl>
         <dt>Current rank</dt>
         <dd>{player.rank}</dd>
-        <dt>Recent LP change</dt>
+        <dt>Solo/Duo LP (best account)</dt>
         <dd>{player.trend}</dd>
         <dt>Recent focus</dt>
         <dd>{player.focus}</dd>
@@ -26,6 +26,7 @@ export default function Player() {
   const requestedPlayerId = searchParams.get('playerId');
   const player = team?.players.find((item) => item.id === requestedPlayerId) ?? team?.players[0];
   const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!team) {
     return (
@@ -46,7 +47,7 @@ export default function Player() {
     <>
       <p><Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Back to {team.name} roster</Link></p>
       <h1>Player profiles</h1>
-      <p>Choose a player to view their saved roster details and sample performance data.</p>
+      <p>Choose a player to view their linked Riot accounts and best North American Solo/Duo rank.</p>
 
       <figure>
         <img src="/player-avatar.svg" width="160" height="160" alt="Original illustrated TeamView player portrait" />
@@ -62,21 +63,38 @@ export default function Player() {
           {player && (
             <>
               <PlayerSummary player={player} />
-              <section aria-labelledby="mock-profile-heading">
-                <h2 id="mock-profile-heading">Riot account</h2>
-                <p>Refresh rechecks this linked Riot account through the backend. Rank data requires a separate Riot platform endpoint.</p>
-                <button className="btn btn-outline-primary" type="button" disabled={!player.riotAccount} onClick={async () => {
+              <section aria-labelledby="riot-accounts-heading">
+                <h2 id="riot-accounts-heading">Linked Solo/Duo accounts</h2>
+                <p>Ranks are refreshed from Riot's North American Solo/Duo league data. The displayed player rank is the highest rank among these accounts.</p>
+                {player.accounts?.length ? (
+                  <ul>
+                    {player.accounts.map((account) => (
+                      <li key={account.puuid}>
+                        <strong>{account.riotId}</strong>
+                        {' — '}
+                        {account.soloQueueRank
+                          ? `${account.soloQueueRank.label}, ${account.soloQueueRank.leaguePoints} LP (${account.soloQueueRank.wins}W ${account.soloQueueRank.losses}L)`
+                          : 'Unranked'}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No Riot accounts are linked to this sample player.</p>
+                )}
+                <button className="btn btn-outline-primary" type="button" disabled={!player.accounts?.length || refreshing} onClick={async () => {
                   setMessage('');
+                  setRefreshing(true);
                   try {
-                    await refreshPlayerData(team.id, player.id);
-                    setMessage(`Riot account refreshed for ${player.riotAccount.riotId}.`);
+                    const refreshedPlayer = await refreshPlayerData(team.id, player.id);
+                    setMessage(`Refreshed ${refreshedPlayer.accounts.length} Riot account(s). Highest rank: ${refreshedPlayer.rank}.`);
                   } catch (requestError) {
                     setMessage(requestError.message);
+                  } finally {
+                    setRefreshing(false);
                   }
                 }}>
-                  Refresh Riot account
+                  {refreshing ? 'Refreshing accounts…' : 'Refresh accounts and ranks'}
                 </button>
-                <p className="mt-2">Riot ID: {player.riotAccount?.riotId ?? 'No Riot account linked'}</p>
                 <p>Last refreshed: {player.lastRiotRefresh ? new Date(player.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
                 {message && <p role="status">{message}</p>}
               </section>
@@ -120,7 +138,7 @@ export default function Player() {
 
       <section aria-labelledby="api-heading">
         <h2 id="api-heading">Riot account service</h2>
-        <p>TeamView's backend requests Riot account data so the Riot API key is not exposed to the browser. Account name and tag are verified at the time the player is added.</p>
+        <p>TeamView's backend verifies each account and retrieves its North American Solo/Duo rank. The Riot API key is never exposed to the browser.</p>
       </section>
 
       <p><Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>

@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatSoloQueueRank, highestRankedAccount } from './rank.js';
 
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 const app = express();
@@ -14,13 +15,9 @@ const dataDirectory = path.join(serviceDirectory, 'data');
 const dataFile = path.join(dataDirectory, 'store.json');
 const sessionCookieName = 'teamview_session';
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
-const supportedRoutingRegions = new Set(['americas', 'asia', 'europe', 'sea']);
-const riotRoutingHosts = {
-  americas: 'americas.api.riotgames.com',
-  asia: 'asia.api.riotgames.com',
-  europe: 'europe.api.riotgames.com',
-  sea: 'sea.api.riotgames.com',
-};
+const maximumAccountsPerPlayer = 5;
+const accountRoutingHost = 'americas.api.riotgames.com';
+const platformRoutingHost = 'na1.api.riotgames.com';
 
 function emptyStore() {
   return { users: [], sessions: [], teams: [], plans: [], activities: [] };
@@ -34,6 +31,15 @@ async function loadStore() {
     for (const key of ['users', 'sessions', 'teams', 'plans', 'activities']) {
       if (!Array.isArray(parsed[key])) {
         throw new Error(`Data store is missing the ${key} collection.`);
+      }
+    }
+    for (const team of parsed.teams) {
+      team.region = 'North America';
+      for (const player of team.players) {
+        if (!Array.isArray(player.accounts)) {
+          player.accounts = player.riotAccount ? [player.riotAccount] : [];
+          delete player.riotAccount;
+        }
       }
     }
     return parsed;
@@ -150,17 +156,11 @@ async function createSession(user, response) {
   setSessionCookie(response, token, expiresAt);
 }
 
-async function riotAccountLookup(gameName, tagLine, routingRegion) {
+async function riotRequest(url) {
   const apiKey = process.env.RIOT_API_KEY?.trim();
   if (!apiKey) {
     throw apiError(503, 'Riot API is not configured. Set RIOT_API_KEY in service/.env and restart the service.');
   }
-  if (!supportedRoutingRegions.has(routingRegion)) {
-    throw apiError(400, 'Choose a supported Riot account routing region.');
-  }
-
-  const host = riotRoutingHosts[routingRegion];
-  const url = `https://${host}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -171,7 +171,7 @@ async function riotAccountLookup(gameName, tagLine, routingRegion) {
     });
 
     if (response.status === 404) {
-      throw apiError(404, 'Riot ID not found in the selected routing region. Check the game name, tag line, and region.');
+      throw apiError(404, 'Riot could not find this account or its League of Legends profile. Check the Riot ID.');
     }
     if (response.status === 401 || response.status === 403) {
       throw apiError(503, 'Riot rejected the configured API key. Check that RIOT_API_KEY is valid and active.');
@@ -184,19 +184,7 @@ async function riotAccountLookup(gameName, tagLine, routingRegion) {
       throw apiError(502, 'Riot could not complete the account lookup. Try again later.');
     }
 
-    const account = await response.json();
-    if (!account.puuid || !account.gameName || !account.tagLine) {
-      console.error('Riot account lookup returned an incomplete account record.');
-      throw apiError(502, 'Riot returned incomplete account information.');
-    }
-
-    return {
-      puuid: account.puuid,
-      gameName: account.gameName,
-      tagLine: account.tagLine,
-      riotId: `${account.gameName}#${account.tagLine}`,
-      routingRegion,
-    };
+    return response.json();
   } catch (error) {
     if (error.name === 'AbortError') {
       throw apiError(504, 'Riot account lookup timed out. Try again.');
@@ -205,6 +193,80 @@ async function riotAccountLookup(gameName, tagLine, routingRegion) {
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+async function riotAccountLookup(riotId) {
+  const match = /^(.+?)#([^#]+)$/.exec(riotId);
+  if (!match) {
+    throw apiError(400, `Enter Riot IDs in gameName#tagLine format, for example 36sweaters#NA1.`);
+  }
+  const gameName = requireText(match[1], 'Game name', 64);
+  const tagLine = requireText(match[2], 'Tag line', 16);
+  const accountUrl = `https://${accountRoutingHost}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
+  const account = await riotRequest(accountUrl);
+  if (!account.puuid || !account.gameName || !account.tagLine) {
+    console.error('Riot account lookup returned an incomplete account record.');
+    throw apiError(502, 'Riot returned incomplete account information.');
+  }
+
+  const summonerUrl = `https://${platformRoutingHost}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`;
+  const summoner = await riotRequest(summonerUrl);
+  if (!summoner.id) {
+    throw apiError(404, 'Riot account was found, but no North American League of Legends profile was found.');
+  }
+
+  const leagueUrl = `https://${platformRoutingHost}/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`;
+  const leagueEntries = await riotRequest(leagueUrl);
+  if (!Array.isArray(leagueEntries)) {
+    console.error('Riot ranked lookup returned an invalid response.');
+    throw apiError(502, 'Riot returned invalid ranked league information.');
+  }
+  const soloQueueEntry = leagueEntries.find((entry) => entry.queueType === 'RANKED_SOLO_5x5');
+  const soloQueueRank = soloQueueEntry
+    ? {
+      tier: soloQueueEntry.tier,
+      division: soloQueueEntry.rank,
+      leaguePoints: soloQueueEntry.leaguePoints,
+      wins: soloQueueEntry.wins,
+      losses: soloQueueEntry.losses,
+    }
+    : null;
+  if (soloQueueRank) {
+    soloQueueRank.label = formatSoloQueueRank(soloQueueRank);
+  }
+
+  return {
+    puuid: account.puuid,
+    gameName: account.gameName,
+    tagLine: account.tagLine,
+    riotId: `${account.gameName}#${account.tagLine}`,
+    soloQueueRank,
+  };
+}
+
+function updatePlayerRanks(player, accounts) {
+  player.accounts = accounts;
+  const highestAccount = highestRankedAccount(accounts);
+  player.bestRank = highestAccount?.soloQueueRank ?? null;
+  player.rank = formatSoloQueueRank(player.bestRank);
+  player.trend = player.bestRank ? `${player.bestRank.leaguePoints} LP` : 'Unranked';
+}
+
+async function lookupPlayerAccounts(riotIds) {
+  if (!Array.isArray(riotIds) || riotIds.length === 0 || riotIds.length > maximumAccountsPerPlayer) {
+    throw apiError(400, `Add between 1 and ${maximumAccountsPerPlayer} Riot accounts for each player.`);
+  }
+
+  const uniqueIds = new Set(riotIds.map((riotId) => (
+    typeof riotId === 'string' ? riotId.trim().toLocaleLowerCase() : ''
+  )));
+  if (uniqueIds.size !== riotIds.length || uniqueIds.has('')) {
+    throw apiError(400, 'Enter up to 5 distinct Riot IDs.');
+  }
+
+  return Promise.all(riotIds.map((riotId) => (
+    riotAccountLookup(requireText(riotId, 'Riot ID', 100))
+  )));
 }
 
 app.use(express.json({ limit: '32kb' }));
@@ -299,13 +361,12 @@ app.get('/api/teams', (request, response) => {
 app.post('/api/teams', async (request, response, next) => {
   try {
     const name = requireText(request.body.name, 'Team name', 80);
-    const region = requireText(request.body.region, 'Region', 40);
     const now = new Date().toISOString();
     const team = {
       id: randomUUID(),
       ownerId: request.user.id,
       name,
-      region,
+      region: 'North America',
       createdAt: now,
       updatedAt: now,
       players: [],
@@ -342,36 +403,39 @@ app.post('/api/teams/:teamId/players', async (request, response, next) => {
       throw apiError(404, 'Team not found.');
     }
 
-    const riotId = requireText(request.body.riotId, 'Riot ID', 100);
-    const match = /^(.+?)#([^#]+)$/.exec(riotId);
-    if (!match) {
-      throw apiError(400, 'Enter the Riot ID in gameName#tagLine format, for example 36sweaters#NA1.');
-    }
-    const gameName = requireText(match[1], 'Game name', 64);
-    const tagLine = requireText(match[2], 'Tag line', 16);
+    const name = requireText(request.body.name, 'Player name', 80);
     const position = requireText(request.body.position, 'Position', 30);
     if (!['Top', 'Jungle', 'Mid', 'Bottom', 'Support', 'Substitute'].includes(position)) {
       throw apiError(400, 'Choose a valid team position.');
     }
-    const routingRegion = request.body.routingRegion;
-    const account = await riotAccountLookup(gameName, tagLine, routingRegion);
-    if (team.players.some((player) => player.riotAccount.puuid === account.puuid)) {
-      throw apiError(409, `${account.riotId} is already on this team's roster.`);
+    const accounts = await lookupPlayerAccounts(request.body.accounts);
+    const accountIds = new Set(accounts.map((account) => account.puuid));
+    if (accountIds.size !== accounts.length) {
+      throw apiError(400, 'The same Riot account was entered more than once.');
+    }
+    if (team.players.some((player) => (
+      player.accounts?.some((account) => accountIds.has(account.puuid))
+    ))) {
+      throw apiError(409, 'One of these Riot accounts is already linked to a player on this team.');
     }
 
+    const now = new Date().toISOString();
     const player = {
       id: randomUUID(),
-      name: account.gameName,
+      name,
       position,
-      rank: 'Rank data not loaded',
-      trend: 'Connect ranked data in a future update',
+      rank: 'Unranked',
+      trend: 'Unranked',
       focus: 'No coaching focus yet',
-      riotAccount: account,
-      createdAt: new Date().toISOString(),
+      accounts: [],
+      bestRank: null,
+      createdAt: now,
+      lastRiotRefresh: now,
     };
+    updatePlayerRanks(player, accounts);
     team.players.push(player);
-    team.updatedAt = player.createdAt;
-    addActivity(request.user.id, `${account.riotId} was verified with Riot and added to ${team.name} as ${position}.`);
+    team.updatedAt = now;
+    addActivity(request.user.id, `${name} was added to ${team.name} as ${position} with ${accounts.length} Riot account(s).`);
     await persistStore();
     response.status(201).json(player);
   } catch (error) {
@@ -400,40 +464,6 @@ app.delete('/api/teams/:teamId/players/:playerId', async (request, response, nex
   }
 });
 
-app.post('/api/teams/:teamId/refresh', async (request, response, next) => {
-  try {
-    const team = currentUserTeam(request, request.params.teamId);
-    if (!team) {
-      throw apiError(404, 'Team not found.');
-    }
-    const linkedPlayers = team.players.filter((player) => player.riotAccount?.gameName && player.riotAccount?.tagLine);
-    if (linkedPlayers.length === 0) {
-      throw apiError(400, 'Add a verified Riot account before refreshing this roster.');
-    }
-
-    const accounts = await Promise.all(linkedPlayers.map((player) => riotAccountLookup(
-      player.riotAccount.gameName,
-      player.riotAccount.tagLine,
-      player.riotAccount.routingRegion,
-    )));
-    const refreshedAt = new Date().toISOString();
-    for (const player of linkedPlayers) {
-      const account = accounts.find((item) => item.puuid === player.riotAccount.puuid);
-      if (account) {
-        player.name = account.gameName;
-        player.riotAccount = account;
-        player.lastRiotRefresh = refreshedAt;
-      }
-    }
-    team.updatedAt = refreshedAt;
-    addActivity(request.user.id, `Riot account details refreshed for ${team.name}.`);
-    await persistStore();
-    response.json(team);
-  } catch (error) {
-    next(error);
-  }
-});
-
 app.post('/api/teams/:teamId/players/:playerId/refresh', async (request, response, next) => {
   try {
     const team = currentUserTeam(request, request.params.teamId);
@@ -441,20 +471,15 @@ app.post('/api/teams/:teamId/players/:playerId/refresh', async (request, respons
     if (!team || !player) {
       throw apiError(404, 'Player not found.');
     }
-    if (!player.riotAccount?.gameName || !player.riotAccount?.tagLine) {
-      throw apiError(400, 'This sample player is not linked to a Riot account.');
+    if (!Array.isArray(player.accounts) || player.accounts.length === 0) {
+      throw apiError(400, 'This player has no linked Riot accounts.');
     }
 
-    const account = await riotAccountLookup(
-      player.riotAccount.gameName,
-      player.riotAccount.tagLine,
-      player.riotAccount.routingRegion,
-    );
-    player.name = account.gameName;
-    player.riotAccount = account;
+    const accounts = await lookupPlayerAccounts(player.accounts.map((account) => account.riotId));
+    updatePlayerRanks(player, accounts);
     player.lastRiotRefresh = new Date().toISOString();
     team.updatedAt = player.lastRiotRefresh;
-    addActivity(request.user.id, `Riot account details refreshed for ${account.riotId}.`);
+    addActivity(request.user.id, `Riot accounts and Solo/Duo ranks refreshed for ${player.name}.`);
     await persistStore();
     response.json(player);
   } catch (error) {

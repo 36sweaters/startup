@@ -110,9 +110,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **GitHub link and author name** - The shared header and footer display Riley Morgan and link to [the TeamView repository](https://github.com/36sweaters/startup).
 - [x] **Interactive demo session** - The home page registers and signs into a backend account; the shared header provides sign out. Passwords are sent only to the backend for hashing and verification.
 - [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. Authenticated application data persists in the service JSON store.
-- [x] **Player profiles** - Select a team member, inspect the saved profile, and trigger a mock Riot profile refresh. Sample ranks and LP values are clearly identified as non-live data.
+- [x] **Player profiles** - Select a team member, see each linked Riot account and its Solo/Duo rank, and refresh account data. Seeded sample ranks and LP values remain clearly identified as non-live data.
 - [x] **Coaching plans** - Choose a team and recipient, then save and delete plans through the protected service. No Discord request is sent.
-- [x] **External and realtime services** - Riot account refreshes call Riot Account-V1 through the backend. A `useEffect` interval polls the protected activity endpoint and cleans up when the page unmounts.
+- [x] **External and realtime services** - Riot account refreshes call Riot Account-V1, Summoner-V4, and League-V4 through the backend. A `useEffect` interval polls the protected activity endpoint and cleans up when the page unmounts.
 - [x] **React state and lifecycle** - Components use `useState` for forms, filters, selection, and feedback; the shared data provider persists changes with `useEffect`. Player summary data is passed through component props.
 - [x] **Deployment** - deployed
 
@@ -125,9 +125,10 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Simon prerequisite** - Simon React and Simon Service were implemented previously. No Simon deployment was performed as part of this TeamView change.
 - [x] **Node.js/Express HTTP service** - Added a separate backend app under `service/`; it listens on port 4000 by default and has a VS Code Node debugger configuration.
 - [x] **Static middleware for frontend** - Express serves the Vite production bundle from `service/public` and falls back to the React entry page for client-side routes. Vite proxies local `/api` requests to port 4000.
-- [x] **Third-party Riot API** - The service calls Riot Account-V1 to resolve a Riot ID into a verified account. The frontend submits the Riot ID to the TeamView service; the Riot API key remains server-side.
+- [x] **Third-party Riot API** - The service calls Riot Account-V1, Summoner-V4, and League-V4 to verify North American Riot IDs and retrieve each account's Solo/Duo rank. The frontend submits data to TeamView; the Riot API key remains server-side.
+- [x] **Multiple accounts and highest rank** - Each roster player has a display name and 1–5 distinct North American Riot IDs. The roster displays each Solo/Duo rank and selects the player's highest rank by tier, division, and LP; rank refresh updates all linked accounts.
 - [x] **Backend application endpoints** - Added authenticated team, player, coaching plan, profile, and activity endpoints. TeamView persists application data in a JSON store on the service.
-- [x] **Frontend service calls** - React uses `fetch` for authentication and protected application operations, including team and roster CRUD, coaching plans, Riot account refresh, and activity polling.
+- [x] **Frontend service calls** - React uses `fetch` for authentication and protected application operations, including team and roster CRUD, coaching plans, Riot account/rank refresh, and activity polling.
 - [x] **Authentication and authorization** - Added registration, login, logout, an authenticated profile endpoint, and account-scoped team/plan endpoints. Sessions use an HttpOnly cookie; team and plan data is scoped to the signed-in user.
 - [x] **BCrypt password hashing** - New passwords are hashed with bcryptjs; only password hashes are stored.
 - [ ] **Simon Service production deployment** - Not performed during this work.
@@ -140,9 +141,11 @@ Install Node.js, then in two terminals from the repository root:
 1. Run `npm install`, then `npm run dev` for Vite at `http://localhost:5173`.
 2. Run `cd service`, `npm install`, then `npm start` for Express at port 4000.
 3. Copy `service/.env.example` to `service/.env`, add a valid Riot development API key as `RIOT_API_KEY`, and restart Express. Do not put the key in React/Vite environment variables or commit it.
-4. Register an account from the home page. The backend requires a Riot ID in `gameName#tagLine` form when adding a player. Select the Riot account routing region (default: Americas). For example, `#NA1` is the account tag line; it is not the Riot API routing region.
+4. Register an account from the home page. On a team's dashboard, enter a player display name and add 1–5 distinct Riot IDs in `gameName#tagLine` form (for example, `36sweaters#NA1`). Only North American League profiles are supported. A player is added only when all entered accounts are found, and their displayed rank is the highest Solo/Duo rank among those accounts.
 
-The Riot Developer Portal issues development keys that expire; renew the key there when Riot rejects it. For NA accounts use the Americas routing region. For accounts hosted in other Riot routing regions, select Europe, Asia, or Southeast Asia/Oceania in the roster form. Riot account lookup does not currently request ranked league data. For production, configure `RIOT_API_KEY` in the service process environment and `SESSION_COOKIE_SECURE=true`; never put the key in the deployment bundle or source control.
+The Riot Developer Portal issues development keys that expire; renew the key there when Riot rejects it. Account lookup uses Riot's Americas routing host, while League of Legends summoner and ranked data use the `na1` platform. For production, configure `RIOT_API_KEY` in the service process environment and `SESSION_COOKIE_SECURE=true`; never put the key in the deployment bundle or source control.
+
+The backend rank tests can be run from the `service` directory with `npm test`.
 
 Account credentials and app records are stored in `service/data/store.json` for this coursework prototype. This is file-backed storage, not a production database. The Riot API key and generated data file are excluded from Git. Session cookies are HttpOnly; set `SESSION_COOKIE_SECURE=true` when serving the app over HTTPS.
 

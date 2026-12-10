@@ -130,15 +130,6 @@ export function AppProvider({ children }) {
     await refreshActivity();
   }, [refreshActivity]);
 
-  const refreshTeamData = useCallback(async (teamId) => {
-    const refreshedTeam = await apiFetch(`/api/teams/${encodeURIComponent(teamId)}/refresh`, {
-      method: 'POST',
-    });
-    setTeams((current) => current.map((team) => (team.id === teamId ? refreshedTeam : team)));
-    await refreshActivity();
-    return refreshedTeam;
-  }, [refreshActivity]);
-
   const refreshPlayerData = useCallback(async (teamId, playerId) => {
     const refreshedPlayer = await apiFetch(
       `/api/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(playerId)}/refresh`,
@@ -182,7 +173,6 @@ export function AppProvider({ children }) {
     removeTeam,
     addPlayer,
     removePlayer,
-    refreshTeamData,
     refreshPlayerData,
     savePlan,
     removePlan,
@@ -201,7 +191,6 @@ export function AppProvider({ children }) {
     removeTeam,
     addPlayer,
     removePlayer,
-    refreshTeamData,
     refreshPlayerData,
     savePlan,
     removePlan,

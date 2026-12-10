@@ -32,6 +32,8 @@ Interesting things I have learned about HTML
 - Keep frontend and backend npm dependencies in separate package manifests so deployment installs each app's dependencies in the right place.
 - Vite's `/api` proxy lets frontend `fetch('/api/...')` calls reach a local Express service without exposing the backend port to browser code.
 - Riot API keys belong in the backend environment, never in React source or `VITE_*` variables. Account-V1 uses a regional routing host; a tag such as `NA1` is not that routing region.
+- Riot account IDs resolve to PUUIDs through Account-V1; NA summoner and ranked Solo/Duo data use the `na1` platform APIs. Compare tier, division, then LP to choose a player's highest account rank.
+- A roster player can link up to five distinct Riot IDs. Resolve and validate all accounts before saving the player so failed lookups do not create a partial roster entry.
 - Store only bcrypt password hashes. An HttpOnly session cookie prevents frontend JavaScript from reading the authentication token.
 - Express can serve the Vite `dist` bundle from a `public` folder after deployment, with a history fallback for React Router routes.
 - JSON file storage is useful for a small coursework service but should be replaced by a database for production use or multiple server instances.

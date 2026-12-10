@@ -3,13 +3,17 @@ import { Link, useSearchParams } from 'react-router-dom';
 import LiveActivity from '../components/LiveActivity.jsx';
 import { useApp } from '../context/AppContext.jsx';
 
+function newAccountField() {
+  return { id: `${Date.now()}-${Math.random()}`, riotId: '' };
+}
+
 export default function Team() {
-  const { teams, addPlayer, removePlayer, refreshTeamData } = useApp();
+  const { teams, addPlayer, removePlayer } = useApp();
   const [searchParams] = useSearchParams();
   const teamId = searchParams.get('teamId');
   const team = teams.find((item) => item.id === teamId) ?? teams[0];
-  const [riotId, setRiotId] = useState('');
-  const [routingRegion, setRoutingRegion] = useState('americas');
+  const [playerName, setPlayerName] = useState('');
+  const [accountFields, setAccountFields] = useState([newAccountField()]);
   const [position, setPosition] = useState('Top');
   const [query, setQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('all');
@@ -34,9 +38,18 @@ export default function Team() {
 
   async function handleAddPlayer(event) {
     event.preventDefault();
-    const accountId = riotId.trim();
-    if (!accountId) {
-      setError('Enter the player Riot ID in gameName#tagLine format.');
+    const cleanName = playerName.trim();
+    const accounts = accountFields.map((field) => field.riotId.trim()).filter(Boolean);
+    if (!cleanName) {
+      setError('Enter a player display name.');
+      return;
+    }
+    if (accounts.length === 0) {
+      setError('Enter at least one Riot ID in gameName#tagLine format.');
+      return;
+    }
+    if (accounts.length > 5) {
+      setError('A player can have up to 5 Solo/Duo accounts.');
       return;
     }
 
@@ -44,9 +57,10 @@ export default function Team() {
     setMessage('');
     setBusy(true);
     try {
-      const player = await addPlayer(team.id, { riotId: accountId, routingRegion, position });
-      setRiotId('');
-      setMessage(`Verified ${player.riotAccount.riotId} with Riot and added them as ${position}.`);
+      const player = await addPlayer(team.id, { name: cleanName, accounts, position });
+      setPlayerName('');
+      setAccountFields([newAccountField()]);
+      setMessage(`Added ${player.name} with ${player.accounts.length} Riot account(s). Highest Solo/Duo rank: ${player.rank}.`);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -63,20 +77,6 @@ export default function Team() {
       } catch (requestError) {
         setError(requestError.message);
       }
-    }
-  }
-
-  async function handleRefreshTeam() {
-    setError('');
-    setMessage('');
-    setBusy(true);
-    try {
-      const updatedTeam = await refreshTeamData(team.id);
-      setMessage(`Verified ${updatedTeam.players.filter((player) => player.riotAccount).length} Riot account(s).`);
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -105,14 +105,14 @@ export default function Team() {
           </div>
         </div>
         <table className="table table-hover align-middle">
-          <caption>Linked Riot IDs are verified by Riot. Rank information is not loaded by this version.</caption>
+          <caption>Ranks are based on the highest North American Solo/Duo account linked to each player.</caption>
           <thead>
             <tr>
               <th scope="col">Position</th>
               <th scope="col">Player</th>
               <th scope="col">Portrait</th>
               <th scope="col">Solo queue rank</th>
-              <th scope="col">LP trend</th>
+              <th scope="col">Solo/Duo accounts</th>
               <th scope="col">Coach note</th>
               <th scope="col">Profile</th>
               <th scope="col">Roster action</th>
@@ -124,8 +124,16 @@ export default function Team() {
                 <th scope="row">{player.position}</th>
                 <td>{player.name}</td>
                 <td><img src="/player-avatar.svg" width="48" height="48" alt="" /></td>
-                <td>{player.riotAccount ? 'Rank data not loaded' : player.rank}</td>
-                <td>{player.riotAccount ? player.riotAccount.riotId : player.trend}</td>
+                <td>{player.rank}</td>
+                <td>
+                  {player.accounts?.length ? (
+                    <ul className="mb-0 ps-3">
+                      {player.accounts.map((account) => (
+                        <li key={account.puuid}>{account.riotId} — {account.soloQueueRank ? `${account.soloQueueRank.label}, ${account.soloQueueRank.leaguePoints} LP` : 'Unranked'}</li>
+                      ))}
+                    </ul>
+                  ) : 'Sample roster'}
+                </td>
                 <td>{player.focus}</td>
                 <td><Link to={`/player?teamId=${encodeURIComponent(team.id)}&playerId=${encodeURIComponent(player.id)}`}>View player</Link></td>
                 <td><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => handleRemovePlayer(player)}>Remove</button></td>
@@ -136,27 +144,44 @@ export default function Team() {
         </table>
         <h3 id="add-player">Add a player</h3>
         <form className="row g-3" onSubmit={handleAddPlayer}>
-          <div className="col-md-7">
-            <label htmlFor="new-player-riot-id">Riot ID</label>
-            <input className="form-control" id="new-player-riot-id" value={riotId} onChange={(event) => setRiotId(event.target.value)} placeholder="36sweaters#NA1" required />
-            <small className="form-text">Use the current Riot ID, including the # tag line.</small>
+          <div className="col-md-6">
+            <label htmlFor="new-player-name">Player name</label>
+            <input className="form-control" id="new-player-name" value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="e.g. 36sweaters" maxLength="80" required />
           </div>
-          <div className="col-md-5">
-            <label htmlFor="riot-routing-region">Riot account region</label>
-            <select className="form-select" id="riot-routing-region" value={routingRegion} onChange={(event) => setRoutingRegion(event.target.value)}>
-              <option value="americas">Americas (North/South America)</option>
-              <option value="europe">Europe</option>
-              <option value="asia">Asia (Korea/Japan)</option>
-              <option value="sea">Southeast Asia/Oceania</option>
-            </select>
-          </div>
-          <div className="col-md-8">
+          <div className="col-md-6">
             <label htmlFor="new-player-position">Position</label>
             <select className="form-select" id="new-player-position" value={position} onChange={(event) => setPosition(event.target.value)}>
               {['Top', 'Jungle', 'Mid', 'Bottom', 'Support', 'Substitute'].map((role) => <option key={role}>{role}</option>)}
             </select>
           </div>
-          <div className="col-md-4 d-flex align-items-end">
+          <div className="col-12">
+            <label>Solo/Duo Riot IDs (North America)</label>
+            {accountFields.map((field, index) => (
+              <div className="input-group mb-2" key={field.id}>
+                <span className="input-group-text">Account {index + 1}</span>
+                <input
+                  className="form-control"
+                  aria-label={`Riot ID account ${index + 1}`}
+                  value={field.riotId}
+                  onChange={(event) => setAccountFields((current) => current.map((item) => (
+                    item.id === field.id ? { ...item, riotId: event.target.value } : item
+                  )))}
+                  placeholder="36sweaters#NA1"
+                  required={index === 0}
+                />
+                {accountFields.length > 1 && (
+                  <button className="btn btn-outline-danger" type="button" aria-label={`Remove account ${index + 1}`} onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+            <p className="form-text">Add 1–5 distinct Riot IDs. If any account cannot be verified, the player will not be added.</p>
+            <button className="btn btn-outline-secondary" type="button" disabled={accountFields.length >= 5 || busy} onClick={() => setAccountFields((current) => [...current, newAccountField()])}>
+              Add another Solo/Duo account
+            </button>
+          </div>
+          <div className="col-12">
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Looking up Riot ID…' : 'Find account and add player'}</button>
           </div>
         </form>
@@ -165,11 +190,9 @@ export default function Team() {
       </section>
 
       <section aria-labelledby="riot-heading">
-        <h2 id="riot-heading">Riot account verification</h2>
-        <p>New accounts are verified by the backend with Riot Account-V1. The API key remains on the server and is never sent to the browser.</p>
-        <button className="btn btn-outline-primary" type="button" onClick={handleRefreshTeam} disabled={busy || !team.players.some((player) => player.riotAccount)}>
-          Refresh linked Riot accounts
-        </button>
+        <h2 id="riot-heading">North American Riot accounts</h2>
+        <p>The backend verifies each Riot ID, retrieves its Solo/Duo rank, and displays the highest rank for the player. Refresh an individual player's accounts from their profile.</p>
+        <p>The API key stays on the server and is never sent to the browser.</p>
         <p><a href="https://developer.riotgames.com/">Riot Games developer portal</a></p>
       </section>
 
