@@ -1,22 +1,16 @@
-import { Link } from 'react-router-dom';
-
-const players = [
-  { id: 'aj1', heading: 'AJ1 — Top', rank: 'Platinum III (sample)', lp: '+20 LP (sample)', focus: 'Strong laning consistency' },
-  { id: 'jungle', heading: 'Placeholder — Jungle', rank: 'Gold I (sample)', lp: '-62 LP (sample)', focus: 'Review early pathing' },
-  { id: 'mid', heading: 'M6 — Mid', rank: 'Silver II (sample)', lp: '+1 LP (sample)', focus: 'Practice Viktor matchups' },
-  { id: 'bottom', heading: 'DAWG — Bottom', rank: 'Gold III (sample)', lp: '+15 LP (sample)', focus: 'Review recent win-rate trend' },
-  { id: 'support', heading: 'Bee — Support', rank: 'Gold II (sample)', lp: '+98 LP (sample)', focus: 'Build on recent progress' },
-];
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useApp } from '../context/AppContext.jsx';
 
 function PlayerSummary({ player }) {
   return (
-    <section aria-labelledby={`${player.id}-heading`} id={player.id}>
-      <h2 id={`${player.id}-heading`}>{player.heading}</h2>
+    <section aria-labelledby="selected-player-heading">
+      <h2 id="selected-player-heading">{player.name} — {player.position}</h2>
       <dl>
         <dt>Current rank</dt>
         <dd>{player.rank}</dd>
         <dt>Recent LP change</dt>
-        <dd>{player.lp}</dd>
+        <dd>{player.trend}</dd>
         <dt>Recent focus</dt>
         <dd>{player.focus}</dd>
       </dl>
@@ -25,23 +19,69 @@ function PlayerSummary({ player }) {
 }
 
 export default function Player() {
+  const { teams, refreshPlayerData } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const teamId = searchParams.get('teamId');
+  const team = teams.find((item) => item.id === teamId) ?? teams[0];
+  const requestedPlayerId = searchParams.get('playerId');
+  const player = team?.players.find((item) => item.id === requestedPlayerId) ?? team?.players[0];
+  const [message, setMessage] = useState('');
+
+  if (!team) {
+    return (
+      <>
+        <h1>No team selected</h1>
+        <p>Create a team and add players to view profiles.</p>
+        <Link to="/new-team">Create a team</Link>
+      </>
+    );
+  }
+
+  function handlePlayerChange(event) {
+    setSearchParams({ teamId: team.id, playerId: event.target.value });
+    setMessage('');
+  }
+
   return (
     <>
-      <p><Link to="/team">Back to Esports Team roster</Link></p>
+      <p><Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Back to {team.name} roster</Link></p>
       <h1>Player profiles</h1>
-      <p>Static example profiles for the Esports Team roster. Choose a player from the roster to jump to their summary.</p>
+      <p>Choose a player to view their saved roster details and sample performance data.</p>
 
       <figure>
         <img src="/player-avatar.svg" width="160" height="160" alt="Original illustrated TeamView player portrait" />
-        <figcaption>Sample player portrait. Profile and match information below is static example content.</figcaption>
+        <figcaption>Sample player portrait. Rank and match information are demonstration data.</figcaption>
       </figure>
 
-      {players.map((player) => <PlayerSummary key={player.id} player={player} />)}
+      {team.players.length > 0 ? (
+        <>
+          <label htmlFor="profile-player">Player</label>
+          <select className="form-select mb-3" id="profile-player" value={player?.id ?? ''} onChange={handlePlayerChange}>
+            {team.players.map((member) => <option key={member.id} value={member.id}>{member.name} — {member.position}</option>)}
+          </select>
+          {player && (
+            <>
+              <PlayerSummary player={player} />
+              <section aria-labelledby="mock-profile-heading">
+                <h2 id="mock-profile-heading">Sample profile refresh</h2>
+                <p>Refresh simulates a response from the future Riot API service; it does not contact Riot.</p>
+                <button className="btn btn-outline-primary" type="button" onClick={() => { refreshPlayerData(team.id, player.id); setMessage(`Sample profile refreshed for ${player.name}.`); }}>
+                  Refresh mock profile
+                </button>
+                <p className="mt-2">Last refreshed: {player.lastRiotRefresh ? new Date(player.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
+                {message && <p role="status">{message}</p>}
+              </section>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="alert alert-info">This team has no players yet. Add a player from the team dashboard.</p>
+      )}
 
       <section aria-labelledby="champions-heading">
         <h2 id="champions-heading">AJ1 champion performance</h2>
         <table className="table table-hover align-middle">
-          <caption>Example recent champion trends (not retrieved from Riot)</caption>
+          <caption>Example champion trends, not retrieved from Riot</caption>
           <thead>
             <tr>
               <th scope="col">Champion</th>
@@ -68,12 +108,11 @@ export default function Player() {
       </section>
 
       <section aria-labelledby="api-heading">
-        <h2 id="api-heading">Third-party data placeholder</h2>
-        <p>Planned integration: the backend will use Riot's API to retrieve the player's ranked profile and recent match history. A backend service will protect credentials and map the returned data into these profile sections.</p>
-        <p>No API request is made and no live player information is shown in this prototype.</p>
+        <h2 id="api-heading">Third-party data mock</h2>
+        <p>The profile refresh button updates local mock metadata to demonstrate the future Riot API interaction. No external API request is made.</p>
       </section>
 
-      <p><Link to="/coaching">Add a coaching note</Link></p>
+      <p><Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>
     </>
   );
 }

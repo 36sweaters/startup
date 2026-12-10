@@ -1,6 +1,15 @@
+import { useApp } from '../context/AppContext.jsx';
 import { Link } from 'react-router-dom';
 
 export default function Teams() {
+  const { teams, removeTeam } = useApp();
+
+  function handleRemove(team) {
+    if (window.confirm(`Remove ${team.name} and its saved coaching plans?`)) {
+      removeTeam(team.id);
+    }
+  }
+
   return (
     <>
       <h1>My teams</h1>
@@ -14,7 +23,7 @@ export default function Teams() {
       <section aria-labelledby="teams-heading">
         <h2 id="teams-heading">Team list</h2>
         <table className="table table-hover align-middle">
-          <caption>Example teams (static database placeholder)</caption>
+          <caption>Your teams saved in this browser</caption>
           <thead>
             <tr>
               <th scope="col">Team</th>
@@ -24,15 +33,26 @@ export default function Teams() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <th scope="row">Esports Team</th>
-              <td>5 players</td>
-              <td>Today, 9:30 AM</td>
-              <td><Link to="/team">Open team dashboard</Link></td>
-            </tr>
+            {teams.map((team) => (
+              <tr key={team.id}>
+                <th scope="row">{team.name}</th>
+                <td>{team.players.length} players</td>
+                <td>{new Date(team.updatedAt).toLocaleString()}</td>
+                <td>
+                  <Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Open team dashboard</Link>
+                  {' · '}
+                  <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => handleRemove(team)}>
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {teams.length === 0 && (
+              <tr><td colSpan="4">No teams yet. Create one to start a roster.</td></tr>
+            )}
           </tbody>
         </table>
-        <p>This example row is hard-coded. Team records will be loaded from the application database in a later deliverable.</p>
+        <p>Team changes are saved in this browser using local storage.</p>
       </section>
     </>
   );

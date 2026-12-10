@@ -1,6 +1,24 @@
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useApp } from '../context/AppContext.jsx';
 
 export default function Home() {
+  const { user, login } = useApp();
+  const [displayName, setDisplayName] = useState(user?.displayName ?? 'Riley Morgan');
+  const [loginMessage, setLoginMessage] = useState('');
+
+  function handleLogin(event) {
+    event.preventDefault();
+    const name = displayName.trim();
+    if (!name) {
+      setLoginMessage('Enter a display name to start the demo session.');
+      return;
+    }
+
+    login(name);
+    setLoginMessage(`Demo session started for ${name}.`);
+  }
+
   return (
     <>
       <section className="hero-panel" aria-labelledby="welcome-heading">
@@ -15,19 +33,27 @@ export default function Home() {
 
       <section className="login-panel" aria-labelledby="login-heading">
         <h2 id="login-heading">Coach login</h2>
-        <form>
-          <p>
-            <label htmlFor="username">Username</label>
-            <input className="form-control" id="username" name="username" autoComplete="username" placeholder="coach@example.com" />
-          </p>
-          <p>
-            <label htmlFor="password">Password</label>
-            <input className="form-control" id="password" name="password" type="password" autoComplete="current-password" placeholder="Password" />
-          </p>
-          <button className="btn btn-primary" type="button">Sign in (integration placeholder)</button>
-        </form>
-        <p>Authentication is not connected yet. For this prototype, use the demo pages without signing in.</p>
-        <p>Demo session display: <strong>Riley Morgan, Coach</strong> (placeholder; no account is authenticated).</p>
+        {user ? (
+          <p className="alert alert-success" role="status">Signed in to the local demo as <strong>{user.displayName}</strong>. Use the header button to sign out.</p>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <p>
+              <label htmlFor="display-name">Display name</label>
+              <input
+                className="form-control"
+                id="display-name"
+                name="display-name"
+                autoComplete="name"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                required
+              />
+            </p>
+            <button className="btn btn-primary" type="submit">Start demo session</button>
+          </form>
+        )}
+        {loginMessage && <p role="status">{loginMessage}</p>}
+        <p>This is a mock session stored in this browser; it does not authenticate an account or send credentials to a server.</p>
       </section>
 
       <section aria-labelledby="features-heading">

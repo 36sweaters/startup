@@ -106,9 +106,17 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **All functionality implemented or mocked out** - I did not complete this part of the deliverable.
-- [ ] **Hooks** - I did not complete this part of the deliverable.
+- [x] **Simon prerequisite** - The Simon React app was already deployed at [simon.cs260.click](https://simon.cs260.click).
+- [x] **GitHub link and author name** - The shared header and footer display Riley Morgan and link to [the TeamView repository](https://github.com/36sweaters/startup).
+- [x] **Interactive demo session** - The home page starts a mock coach session, stores its display name in local storage, and the shared header provides sign out. No password or credentials are stored.
+- [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. All changes persist in browser local storage.
+- [x] **Player profiles** - Select a team member, inspect the saved profile, and trigger a mock Riot profile refresh. Sample ranks and LP values are clearly identified as non-live data.
+- [x] **Coaching plans** - Choose a team and recipient, save and delete practice plans, and show a local mock Discord outbox confirmation. Plans persist in local storage; no Discord request is sent.
+- [x] **Mocked external and realtime services** - Riot refresh buttons update local sample metadata. A `useEffect` interval simulates WebSocket activity and cleans up when the page unmounts.
+- [x] **React state and lifecycle** - Components use `useState` for forms, filters, selection, and feedback; the shared data provider persists changes with `useEffect`. Player summary data is passed through component props.
+- [ ] **Deployment** - The reactivity changes were not deployed in this task.
+
+The demo works without a backend: teams, players, coaching plans, activity messages, and the mock session are stored in the current browser. Clearing that browser's local storage resets the saved data to the sample roster on the next visit.
 
 ## 🚀 Service deliverable
 

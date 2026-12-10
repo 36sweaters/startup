@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useApp } from '../context/AppContext.jsx';
 
 const navigation = [
   { to: '/', label: 'Home and login', end: true },
@@ -20,6 +21,7 @@ const pageTitles = {
 
 export default function SiteLayout({ children }) {
   const { pathname } = useLocation();
+  const { user, logout, storageError } = useApp();
 
   useEffect(() => {
     document.title = pageTitles[pathname] ?? 'TeamView';
@@ -30,8 +32,15 @@ export default function SiteLayout({ children }) {
       <header className="site-header">
         <p><Link to="/">TeamView</Link></p>
         <p>
-          <strong>Project repository:</strong>{' '}
-          <a href="https://github.com/36sweaters/startup">github.com/36sweaters/startup</a>
+          <strong>Riley Morgan</strong>
+          {' · '}
+          {user ? `Demo coach: ${user.displayName}` : 'TeamView demo'}
+          {user && (
+            <>
+              {' · '}
+              <button className="btn btn-sm btn-outline-light" type="button" onClick={logout}>Sign out</button>
+            </>
+          )}
         </p>
         <nav className="site-nav" aria-label="Main navigation">
           <ul>
@@ -44,10 +53,13 @@ export default function SiteLayout({ children }) {
         </nav>
       </header>
 
-      <main className="page-content">{children}</main>
+      <main className="page-content">
+        {storageError && <p className="alert alert-warning" role="alert">{storageError}</p>}
+        {children}
+      </main>
 
       <footer className="site-footer">
-        <p>TeamView is an independent coaching prototype. Riot Games and League of Legends are not affiliated with this project.</p>
+        <p>Built by Riley Morgan. TeamView is an independent coaching prototype; Riot Games and League of Legends are not affiliated with this project.</p>
         <p><a href="https://github.com/36sweaters/startup">View TeamView on GitHub</a></p>
       </footer>
     </>
