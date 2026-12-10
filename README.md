@@ -108,15 +108,15 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 - [x] **Simon prerequisite** - The Simon React app was deployed at [simon.cs260.click](https://simon.cs260.click).
 - [x] **GitHub link and author name** - The shared header and footer display Riley Morgan and link to [the TeamView repository](https://github.com/36sweaters/startup).
-- [x] **Interactive demo session** - The home page starts a mock coach session, stores its display name in local storage, and the shared header provides sign out. No password or credentials are stored.
-- [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. All changes persist in browser local storage.
+- [x] **Interactive demo session** - The home page registers and signs into a backend account; the shared header provides sign out. Passwords are sent only to the backend for hashing and verification.
+- [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. Authenticated application data persists in the service JSON store.
 - [x] **Player profiles** - Select a team member, inspect the saved profile, and trigger a mock Riot profile refresh. Sample ranks and LP values are clearly identified as non-live data.
-- [x] **Coaching plans** - Choose a team and recipient, save and delete practice plans, and show a local mock Discord outbox confirmation. Plans persist in local storage; no Discord request is sent.
-- [x] **Mocked external and realtime services** - Riot refresh buttons update local sample metadata. A `useEffect` interval simulates WebSocket activity and cleans up when the page unmounts.
+- [x] **Coaching plans** - Choose a team and recipient, then save and delete plans through the protected service. No Discord request is sent.
+- [x] **External and realtime services** - Riot account refreshes call Riot Account-V1 through the backend. A `useEffect` interval polls the protected activity endpoint and cleans up when the page unmounts.
 - [x] **React state and lifecycle** - Components use `useState` for forms, filters, selection, and feedback; the shared data provider persists changes with `useEffect`. Player summary data is passed through component props.
 - [x] **Deployment** - deployed
 
-The earlier React reactivity prototype stored mock data in the browser. The service deliverable now moves accounts, teams, players, coaching plans, and activity to the Node service; clearing browser storage does not reset those server records.
+Accounts, teams, players, coaching plans, and activity are now served by the Node service; clearing browser storage does not reset those records.
 
 ## 🚀 Service deliverable
 
@@ -142,7 +142,7 @@ Install Node.js, then in two terminals from the repository root:
 3. Copy `service/.env.example` to `service/.env`, add a valid Riot development API key as `RIOT_API_KEY`, and restart Express. Do not put the key in React/Vite environment variables or commit it.
 4. Register an account from the home page. The backend requires a Riot ID in `gameName#tagLine` form when adding a player. Select the Riot account routing region (default: Americas). For example, `#NA1` is the account tag line; it is not the Riot API routing region.
 
-The Riot Developer Portal issues development keys that expire; renew the key there when Riot rejects it. For NA accounts use the Americas routing region. For accounts hosted in other Riot routing regions, select Europe, Asia, or Southeast Asia/Oceania in the roster form. Riot account lookup does not currently request ranked league data.
+The Riot Developer Portal issues development keys that expire; renew the key there when Riot rejects it. For NA accounts use the Americas routing region. For accounts hosted in other Riot routing regions, select Europe, Asia, or Southeast Asia/Oceania in the roster form. Riot account lookup does not currently request ranked league data. For production, configure `RIOT_API_KEY` in the service process environment and `SESSION_COOKIE_SECURE=true`; never put the key in the deployment bundle or source control.
 
 Account credentials and app records are stored in `service/data/store.json` for this coursework prototype. This is file-backed storage, not a production database. The Riot API key and generated data file are excluded from Git. Session cookies are HttpOnly; set `SESSION_COOKIE_SECURE=true` when serving the app over HTTPS.
 

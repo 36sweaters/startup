@@ -31,7 +31,7 @@ export default function Teams() {
         <h2 id="teams-heading">Team list</h2>
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
         <table className="table table-hover align-middle">
-          <caption>Your teams saved in this browser</caption>
+          <caption>Your teams saved by the TeamView service</caption>
           <thead>
             <tr>
               <th scope="col">Team</th>
@@ -60,7 +60,7 @@ export default function Teams() {
             )}
           </tbody>
         </table>
-        <p>Team changes are saved in this browser using local storage.</p>
+        <p>Team changes are saved by the TeamView service.</p>
       </section>
     </>
   );

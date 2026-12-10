@@ -69,11 +69,14 @@ export default function Team() {
   async function handleRefreshTeam() {
     setError('');
     setMessage('');
+    setBusy(true);
     try {
       const updatedTeam = await refreshTeamData(team.id);
       setMessage(`Verified ${updatedTeam.players.filter((player) => player.riotAccount).length} Riot account(s).`);
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -102,7 +105,7 @@ export default function Team() {
           </div>
         </div>
         <table className="table table-hover align-middle">
-          <caption>Player and rank information is sample data unless updated using the mock refresh.</caption>
+          <caption>Linked Riot IDs are verified by Riot. Rank information is not loaded by this version.</caption>
           <thead>
             <tr>
               <th scope="col">Position</th>

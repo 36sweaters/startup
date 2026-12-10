@@ -1,5 +1,5 @@
 node_modules/
 dist/
 service/.env
-service/data/store.json
+service/data/
 npm-debug.log*

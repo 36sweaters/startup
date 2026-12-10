@@ -46,7 +46,7 @@ export default function Coaching() {
     <>
       <p><Link to={team ? `/team?teamId=${encodeURIComponent(team.id)}` : '/teams'}>Back to team dashboard</Link></p>
       <h1>Coaching workspace</h1>
-      <p>Turn team performance trends into specific practice goals and simulate sharing them with players.</p>
+      <p>Turn team performance trends into specific practice goals for players.</p>
       {teams.length === 0 && <p className="alert alert-info">Create a team before drafting coaching plans. <Link to="/new-team">Create a team</Link></p>}
       <figure>
         <img src="/coaching-board.svg" width="720" height="300" alt="Illustration of a team objective connected to three coaching steps" />

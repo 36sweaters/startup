@@ -51,7 +51,7 @@ let store;
 let pendingWrite = Promise.resolve();
 
 function persistStore() {
-  pendingWrite = pendingWrite.then(async () => {
+  pendingWrite = pendingWrite.catch(() => {}).then(async () => {
     await mkdir(dataDirectory, { recursive: true });
     const temporaryFile = `${dataFile}.${randomUUID()}.tmp`;
     await writeFile(temporaryFile, JSON.stringify(store, null, 2), 'utf8');

@@ -3,10 +3,6 @@ import { apiFetch } from '../api.js';
 
 const AppContext = createContext(null);
 
-function createId(prefix) {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [teams, setTeams] = useState([]);
@@ -27,7 +23,13 @@ export function AppProvider({ children }) {
   }, []);
 
   const refreshActivity = useCallback(async () => {
-    setActivities(await apiFetch('/api/activity'));
+    try {
+      setActivities(await apiFetch('/api/activity'));
+      setError('');
+    } catch (requestError) {
+      console.error('Could not refresh TeamView activity.', requestError);
+      setError(`TeamView activity could not be refreshed: ${requestError.message}`);
+    }
   }, []);
 
   useEffect(() => {
@@ -185,7 +187,6 @@ export function AppProvider({ children }) {
     savePlan,
     removePlan,
     refreshActivity,
-    createId,
   }), [
     user,
     teams,
