@@ -1,11 +1,5 @@
 :root {
   color-scheme: light;
-  --pico-font-family: "DM Sans", sans-serif;
-  --pico-primary: #147d78;
-  --pico-primary-hover: #0e625e;
-  --pico-primary-focus: rgba(20, 125, 120, 0.22);
-  --pico-primary-inverse: #fff;
-  --pico-border-radius: 0.85rem;
   --ink: #17243a;
   --muted: #64748b;
   --surface: #fff;

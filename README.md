@@ -73,7 +73,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **DB data placeholder** - Added clearly identified static sample team, roster, and performance content; no database connection or persistence is implemented.
 - [x] **WebSocket placeholder** - Added disconnected status and example live-update output on the team dashboard and coaching workspace; no WebSocket connection is implemented.
 
-These pages are a static HTML prototype. Forms, authentication, persistence, Riot API access, Discord sharing, and WebSocket communication are documented placeholders for later deliverables.
+The original pages were a static HTML prototype. Forms, authentication, persistence, Riot API access, Discord sharing, and WebSocket communication remain documented placeholders for later deliverables.
 
 ## 🚀 CSS deliverable
 
@@ -88,16 +88,19 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Selector types** - Used element, class, ID, pseudo-class, pseudo-element, attribute, and media-query selectors in `styles.css`.
 - [x] **Favicon** - Added a local TeamView SVG favicon and linked it from each HTML page.
 
-The Pico.css framework and Google Fonts are loaded from external CDNs; custom TeamView styling is local in `styles.css`.
+The original HTML prototype used Pico.css. The React app now uses Bootstrap installed through npm, Google Fonts from their CDN, and the custom TeamView styling in `styles.css`.
 
 ## 🚀 React part 1: Routing deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Bundled using Vite** - I did not complete this part of the deliverable.
-- [ ] **Components** - I did not complete this part of the deliverable.
-- [ ] **Router** - I did not complete this part of the deliverable.
+- [x] **Simon prerequisite** - The Simon React version was already deployed at [simon.cs260.click](https://simon.cs260.click); no Simon or TeamView deployment was performed for this change.
+- [x] **GitHub link** - Added a prominent link to [the TeamView repository](https://github.com/36sweaters/startup) in the shared site header and home page footer.
+- [x] **Vite and dependencies** - Added Vite scripts and npm dependencies for React, React DOM, React Router, and Bootstrap in `package.json`; `index.html` now loads the React entry point.
+- [x] **React components** - Converted the home, teams, create-team, roster, player profile, and coaching pages into React components under `src/pages/`, and added a shared header/navigation/footer layout.
+- [x] **React Router** - Added client-side routes for all six pages and a fallback redirect to the home page. Internal navigation now uses React Router links.
+- [x] **Assets and styles** - Moved runtime images and favicon into `public/`, preserved the custom stylesheet, and imported Bootstrap and TeamView CSS through the React entry point. Static sample data and integration placeholders remain unchanged in purpose.
+- [ ] **Deployment** - Not performed, as requested. Build the production bundle with `npm run build`; deployment remains a separate step.
 
 ## 🚀 React part 2: Reactivity deliverable
 

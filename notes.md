@@ -22,4 +22,7 @@ Interesting things I have learned about HTML
 
 ## React
 
-Interesting things I have learned about React
+- Vite starts the app from `index.html`, which mounts React through an ES module entry point.
+- `BrowserRouter`, `Routes`, and `Route` provide client-side navigation; use `Link` or `NavLink` for internal links.
+- Files in Vite's `public/` directory are copied unchanged into the build and can be referenced from the site root.
+- `npm run build` creates the production bundle in `dist/`; deployment is a separate step.
