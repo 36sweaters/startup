@@ -29,3 +29,9 @@ Interesting things I have learned about HTML
 - `useState` keeps form and view state in React; `useEffect` can persist it to local storage and start/clean up simulated live-update timers.
 - Browser local storage is a useful mock for future database-backed teams, players, demo sessions, and coaching plans. Never store real passwords there.
 - External integrations can be modeled with explicit local mock responses and UI feedback until a backend service is available.
+- Keep frontend and backend npm dependencies in separate package manifests so deployment installs each app's dependencies in the right place.
+- Vite's `/api` proxy lets frontend `fetch('/api/...')` calls reach a local Express service without exposing the backend port to browser code.
+- Riot API keys belong in the backend environment, never in React source or `VITE_*` variables. Account-V1 uses a regional routing host; a tag such as `NA1` is not that routing region.
+- Store only bcrypt password hashes. An HttpOnly session cookie prevents frontend JavaScript from reading the authentication token.
+- Express can serve the Vite `dist` bundle from a `public` folder after deployment, with a history fallback for React Router routes.
+- JSON file storage is useful for a small coursework service but should be replaced by a database for production use or multiple server instances.

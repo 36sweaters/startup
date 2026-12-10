@@ -209,6 +209,10 @@ async function riotAccountLookup(gameName, tagLine, routingRegion) {
 
 app.use(express.json({ limit: '32kb' }));
 app.use(cookieParser());
+app.use((request, response, next) => {
+  request.body ??= {};
+  next();
+});
 
 app.get('/api/health', (request, response) => {
   response.json({ status: 'ok' });
@@ -515,10 +519,22 @@ app.get('/api/activity', (request, response) => {
   response.json(store.activities.filter((item) => item.ownerId === request.user.id).slice(0, 20));
 });
 
+app.use('/api', (request, response) => {
+  response.status(404).json({ error: 'The requested service endpoint was not found.' });
+});
+
 app.use(express.static('public'));
 
-app.use((request, response) => {
-  response.status(404).json({ error: 'The requested service endpoint was not found.' });
+app.get('*', (request, response, next) => {
+  if (path.extname(request.path)) {
+    response.status(404).end();
+    return;
+  }
+  response.sendFile(path.join(serviceDirectory, 'public', 'index.html'), (error) => {
+    if (error) {
+      next(error);
+    }
+  });
 });
 
 app.use((error, request, response, next) => {

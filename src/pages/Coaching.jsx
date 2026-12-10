@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import LiveActivity from '../components/LiveActivity.jsx';
-import { createId, useApp } from '../context/AppContext.jsx';
+import { useApp } from '../context/AppContext.jsx';
 
 export default function Coaching() {
   const { teams, plans, savePlan, removePlan } = useApp();

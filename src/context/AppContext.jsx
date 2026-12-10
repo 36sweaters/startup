@@ -66,9 +66,9 @@ export function AppProvider({ children }) {
       method: 'POST',
       body: credentials,
     });
+    await loadWorkspace();
     setUser(authenticatedUser);
     setError('');
-    await loadWorkspace();
     return authenticatedUser;
   }, [loadWorkspace]);
 

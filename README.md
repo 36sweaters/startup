@@ -116,20 +116,35 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **React state and lifecycle** - Components use `useState` for forms, filters, selection, and feedback; the shared data provider persists changes with `useEffect`. Player summary data is passed through component props.
 - [x] **Deployment** - deployed
 
-The demo works without a backend: teams, players, coaching plans, activity messages, and the mock session are stored in the current browser. Clearing that browser's local storage resets the saved data to the sample roster on the next visit.
+The earlier React reactivity prototype stored mock data in the browser. The service deliverable now moves accounts, teams, players, coaching plans, and activity to the Node service; clearing browser storage does not reset those server records.
 
 ## 🚀 Service deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Node.js/Express HTTP service** - I did not complete this part of the deliverable.
-- [ ] **Static middleware for frontend** - I did not complete this part of the deliverable.
-- [ ] **Calls to third party endpoints** - I did not complete this part of the deliverable.
-- [ ] **Backend service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Frontend calls service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Supports registration, login, logout, and restricted endpoint** - I did not complete this part of the deliverable.
-- [ ] **Uses BCrypt to hash passwords** - I did not complete this part of the deliverable.
+- [x] **Simon prerequisite** - Simon React and Simon Service were implemented previously. No Simon deployment was performed as part of this TeamView change.
+- [x] **Node.js/Express HTTP service** - Added a separate backend app under `service/`; it listens on port 4000 by default and has a VS Code Node debugger configuration.
+- [x] **Static middleware for frontend** - Express serves the Vite production bundle from `service/public` and falls back to the React entry page for client-side routes. Vite proxies local `/api` requests to port 4000.
+- [x] **Third-party Riot API** - The service calls Riot Account-V1 to resolve a Riot ID into a verified account. The frontend submits the Riot ID to the TeamView service; the Riot API key remains server-side.
+- [x] **Backend application endpoints** - Added authenticated team, player, coaching plan, profile, and activity endpoints. TeamView persists application data in a JSON store on the service.
+- [x] **Frontend service calls** - React uses `fetch` for authentication and protected application operations, including team and roster CRUD, coaching plans, Riot account refresh, and activity polling.
+- [x] **Authentication and authorization** - Added registration, login, logout, an authenticated profile endpoint, and account-scoped team/plan endpoints. Sessions use an HttpOnly cookie; team and plan data is scoped to the signed-in user.
+- [x] **BCrypt password hashing** - New passwords are hashed with bcryptjs; only password hashes are stored.
+- [ ] **Simon Service production deployment** - Not performed during this work.
+- [ ] **TeamView production deployment** - Not performed during this work.
+
+### Running the service locally
+
+Install Node.js, then in two terminals from the repository root:
+
+1. Run `npm install`, then `npm run dev` for Vite at `http://localhost:5173`.
+2. Run `cd service`, `npm install`, then `npm start` for Express at port 4000.
+3. Copy `service/.env.example` to `service/.env`, add a valid Riot development API key as `RIOT_API_KEY`, and restart Express. Do not put the key in React/Vite environment variables or commit it.
+4. Register an account from the home page. The backend requires a Riot ID in `gameName#tagLine` form when adding a player. Select the Riot account routing region (default: Americas). For example, `#NA1` is the account tag line; it is not the Riot API routing region.
+
+The Riot Developer Portal issues development keys that expire; renew the key there when Riot rejects it. For NA accounts use the Americas routing region. For accounts hosted in other Riot routing regions, select Europe, Asia, or Southeast Asia/Oceania in the roster form. Riot account lookup does not currently request ranked league data.
+
+Account credentials and app records are stored in `service/data/store.json` for this coursework prototype. This is file-backed storage, not a production database. The Riot API key and generated data file are excluded from Git. Session cookies are HttpOnly; set `SESSION_COOKIE_SECURE=true` when serving the app over HTTPS.
 
 ## 🚀 DB deliverable
 

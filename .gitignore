@@ -1,1 +1,5 @@
 node_modules/
+dist/
+service/.env
+service/data/store.json
+npm-debug.log*
