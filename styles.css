@@ -101,6 +101,20 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
+.teamview-logo,
+.teamview-logo:hover,
+.teamview-logo:active,
+.teamview-logo:focus,
+.teamview-logo:focus-visible {
+  display: inline-block;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  text-decoration: none;
+}
+
 .site-header > p:nth-child(2) {
   justify-self: end;
   color: #c5d5e0;

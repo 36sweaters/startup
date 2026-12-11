@@ -1,41 +1,38 @@
 export default function PlayerIcon({ player, size = 64 }) {
-  const rankedAccounts = (player?.accounts || [])
-    .filter((account) => account.soloQueueRank)
-    .sort((first, second) => {
-      const tierOrder = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
-      const tierDifference = tierOrder.indexOf(second.soloQueueRank.tier) - tierOrder.indexOf(first.soloQueueRank.tier);
-      if (tierDifference !== 0) {
-        return tierDifference;
-      }
-      return (second.soloQueueRank.leaguePoints || 0) - (first.soloQueueRank.leaguePoints || 0);
-    });
-  const highestAccount = rankedAccounts[0] || player?.accounts?.[0];
-  const profileIconId = highestAccount?.profileIconId;
-
-  if (!profileIconId) {
-    return (
-      <svg
-        width={size}
-        height={size}
-        viewBox="0 0 64 64"
-        role="img"
-        aria-label={`${player?.name || 'Player'} profile picture`}
-        className="player-icon flex-shrink-0"
-      >
-        <circle cx="32" cy="32" r="32" fill="#dfe5ec" />
-        <circle cx="32" cy="24" r="11" fill="#9aa8b6" />
-        <path d="M12 58c2-13 10-20 20-20s18 7 20 20H12z" fill="#9aa8b6" />
-      </svg>
-    );
-  }
+  const positionColors = {
+    Top: '#df6b59',
+    Jungle: '#45a86b',
+    Mid: '#6d74c9',
+    Bottom: '#e1b54b',
+    Support: '#55b7bd',
+    Substitute: '#9aa7b4',
+  };
+  const positionSymbols = {
+    Top: 'T',
+    Jungle: 'J',
+    Mid: 'M',
+    Bottom: 'B',
+    Support: 'S',
+    Substitute: 'SUB',
+  };
+  const position = player?.position || 'Substitute';
+  const color = positionColors[position] || positionColors.Substitute;
+  const symbol = positionSymbols[position] || positionSymbols.Substitute;
 
   return (
-    <img
-      src={`https://ddragon.leagueoflegends.com/cdn/15.24.1/img/profileicon/${profileIconId}.png`}
+    <svg
       width={size}
       height={size}
-      alt={`${player.name} Riot profile icon`}
-      className="player-icon flex-shrink-0 rounded-circle"
-    />
+      viewBox="0 0 64 64"
+      role="img"
+      aria-label={`${position} position icon`}
+      className="player-icon flex-shrink-0"
+    >
+      <circle cx="32" cy="32" r="30" fill="#101a2d" stroke={color} strokeWidth="4" />
+      <circle cx="32" cy="32" r="20" fill={color} opacity="0.22" />
+      <text x="32" y="38" textAnchor="middle" fill="#ffffff" fontSize={position === 'Substitute' ? '14' : '22'} fontWeight="700">
+        {symbol}
+      </text>
+    </svg>
   );
 }

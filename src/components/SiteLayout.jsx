@@ -40,7 +40,7 @@ export default function SiteLayout({ children }) {
   return (
     <>
       <header className="site-header">
-        <p><Link className="btn btn-outline-light" to="/">TeamView</Link></p>
+        <p><Link className="teamview-logo" to="/">TeamView</Link></p>
         <p>
           <strong>Carter Behrend</strong>
           {' · '}
