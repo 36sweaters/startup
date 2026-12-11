@@ -4,3 +4,4 @@ service/.env
 service/data/
 service/dbConfig.json
 npm-debug.log*
+dbConfig.json
