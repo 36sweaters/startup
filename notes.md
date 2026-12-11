@@ -44,4 +44,4 @@ Interesting things I have learned about HTML
 - Browser WebSocket URLs use `wss:` for HTTPS sites and `ws:` for local HTTP sites.
 - Vite needs `ws: true` when proxying `/ws` during local development.
 - Riot Match-V5 IDs and details should be queried through the account's regional match-routing cluster.
-- Summarize the last 40 ranked Solo Queue matches rather than assuming every account has a Summoner-V4 legacy ID.
+- Summarize the last 50 ranked Solo Queue matches and divide the data by Riot individual position: Top, Jungle, Middle, Bottom, Utility, or unclassified.

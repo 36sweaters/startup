@@ -22,6 +22,36 @@ function PlayerSummary({ player }) {
   );
 }
 
+function ChampionTable({ champions }) {
+  if (!champions?.length) {
+    return null;
+  }
+  return (
+    <table className="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Champion</th>
+          <th scope="col">Games</th>
+          <th scope="col">Win rate</th>
+          <th scope="col">Average K/D/A</th>
+          <th scope="col">CS/min</th>
+        </tr>
+      </thead>
+      <tbody>
+        {champions.map((champion) => (
+          <tr key={champion.champion}>
+            <th scope="row">{champion.champion}</th>
+            <td>{champion.games}</td>
+            <td>{champion.winRate}%</td>
+            <td>{champion.averageKills} / {champion.averageDeaths} / {champion.averageAssists} ({champion.kda})</td>
+            <td>{champion.csPerMinute}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export default function Player() {
   const { teams, refreshPlayerData, linkPlayerAccount } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -139,7 +169,7 @@ export default function Player() {
                 {message && <p role="status">{message}</p>}
                 {player.matchSummary && (
                   <section className="mt-4" aria-labelledby="match-summary-heading">
-                    <h3 id="match-summary-heading">Last 40 Solo Queue summary</h3>
+                    <h3 id="match-summary-heading">Last 50 Solo Queue summary</h3>
                     <p>
                       {player.matchSummary.gameCount} games · {player.matchSummary.wins} wins · {player.matchSummary.losses} losses · {player.matchSummary.winRate}% win rate
                     </p>
@@ -149,30 +179,18 @@ export default function Player() {
                       <dt className="col-sm-3">Average CS/min</dt>
                       <dd className="col-sm-9">{player.matchSummary.csPerMinute}</dd>
                     </dl>
-                    {player.matchSummary.champions?.length > 0 && (
-                      <table className="table table-hover align-middle">
-                        <thead>
-                          <tr>
-                            <th scope="col">Champion</th>
-                            <th scope="col">Games</th>
-                            <th scope="col">Win rate</th>
-                            <th scope="col">Average K/D/A</th>
-                            <th scope="col">CS/min</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {player.matchSummary.champions.map((champion) => (
-                            <tr key={champion.champion}>
-                              <th scope="row">{champion.champion}</th>
-                              <td>{champion.games}</td>
-                              <td>{champion.winRate}%</td>
-                              <td>{champion.averageKills} / {champion.averageDeaths} / {champion.averageAssists} ({champion.kda})</td>
-                              <td>{champion.csPerMinute}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    )}
+                    <h4>Champion summary</h4>
+                    <ChampionTable champions={player.matchSummary.champions} />
+
+                    {player.matchSummary.positionSummaries?.map(({ position, summary }) => (
+                      <section className="mt-4" key={position}>
+                        <h4>{position} ({summary.gameCount} games)</h4>
+                        <p>
+                          {summary.wins} wins · {summary.losses} losses · {summary.winRate}% win rate · {summary.kda} KDA · {summary.csPerMinute} CS/min
+                        </p>
+                        <ChampionTable champions={summary.champions} />
+                      </section>
+                    ))}
                   </section>
                 )}
               </section>
