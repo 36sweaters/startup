@@ -21,7 +21,7 @@ export default function Teams() {
     <>
       <h1>My teams</h1>
       <p>Your teams and their current coaching workspaces appear here.</p>
-      <p><Link to="/new-team">Create a new team</Link></p>
+      <p><Link className="btn btn-primary" to="/new-team">Create a new team</Link></p>
       <figure>
         <img src="/team-banner.svg" width="960" height="320" alt="Illustration representing the players and strategy in a TeamView roster" />
         <figcaption>Every roster has a shared path toward improvement.</figcaption>
@@ -47,7 +47,7 @@ export default function Teams() {
                 <td>{team.players.length} players</td>
                 <td>{new Date(team.updatedAt).toLocaleString()}</td>
                 <td>
-                  <Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Open team dashboard</Link>
+                  <Link className="btn btn-sm btn-primary" to={`/team?teamId=${encodeURIComponent(team.id)}`}>Open team dashboard</Link>
                   {' · '}
                   <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => handleRemove(team)}>
                     Remove

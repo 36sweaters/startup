@@ -44,7 +44,7 @@ export default function NewTeam() {
         <p><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create team'}</button></p>
       </form>
       <p>After creating a team, add players to the roster with or without Solo/Duo Riot IDs.</p>
-      <p><Link to="/teams">Back to my teams</Link></p>
+      <p><Link className="btn btn-outline-secondary" to="/teams">Back to my teams</Link></p>
     </>
   );
 }

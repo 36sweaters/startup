@@ -40,11 +40,11 @@ export default function SiteLayout({ children }) {
   return (
     <>
       <header className="site-header">
-        <p><Link to="/">TeamView</Link></p>
+        <p><Link className="btn btn-outline-light" to="/">TeamView</Link></p>
         <p>
           <strong>Carter Behrend</strong>
           {' · '}
-          <a href="https://github.com/36sweaters/startup">GitHub repository</a>
+          <a className="btn btn-sm btn-outline-light" href="https://github.com/36sweaters/startup">GitHub repository</a>
           {' · '}
           {user ? `Demo coach: ${user.displayName}` : 'TeamView demo'}
           {user && (
@@ -72,7 +72,7 @@ export default function SiteLayout({ children }) {
 
       <footer className="site-footer">
         <p>Built by Carter Behrend. TeamView is an independent coaching prototype; Riot Games and League of Legends are not affiliated with this project.</p>
-        <p><a href="https://github.com/36sweaters/startup">View TeamView on GitHub</a></p>
+        <p><a className="btn btn-outline-light" href="https://github.com/36sweaters/startup">View TeamView on GitHub</a></p>
       </footer>
     </>
   );

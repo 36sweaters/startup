@@ -35,7 +35,7 @@ export default function Home() {
       <section className="hero-panel" aria-labelledby="welcome-heading">
         <h1 id="welcome-heading">Make every practice count.</h1>
         <p>TeamView turns your amateur League of Legends team's solo queue trends into focused coaching conversations.</p>
-        <p><Link to="/teams">Explore the demo team</Link></p>
+        <p><Link className="btn btn-primary" to="/teams">Explore the demo team</Link></p>
         <figure>
           <img src="/team-banner.svg" width="960" height="320" alt="Illustration of five team positions connected by a glowing strategy path" />
           <figcaption>One view for your whole team's progress.</figcaption>
@@ -87,7 +87,7 @@ export default function Home() {
           <li>Compare current rank and recent performance with player history.</li>
           <li>Share actionable coaching plans with your team through Discord.</li>
         </ul>
-        <p><Link to="/new-team">Set up a team</Link> or <Link to="/coaching">review coaching notes</Link>.</p>
+        <p><Link className="btn btn-primary me-2" to="/new-team">Set up a team</Link><Link className="btn btn-outline-primary" to="/coaching">Review coaching notes</Link></p>
       </section>
     </>
   );
