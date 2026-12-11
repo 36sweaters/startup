@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
+import RankEmblem from '../components/RankEmblem.jsx';
 
 function PlayerSummary({ player }) {
   return (
     <section aria-labelledby="selected-player-heading">
-      <h2 id="selected-player-heading">{player.name} — {player.position}</h2>
+      <h2 id="selected-player-heading" className="d-flex align-items-center gap-2">
+        <RankEmblem player={player} size={72} />
+        <span>{player.name} — {player.position}</span>
+      </h2>
       <dl>
         <dt>Current rank</dt>
         <dd>{player.rank}</dd>
@@ -35,7 +39,7 @@ export default function Player() {
       <>
         <h1>No team selected</h1>
         <p>Create a team and add players to view profiles.</p>
-        <Link to="/new-team">Create a team</Link>
+        <Link className="btn btn-primary" to="/new-team">Create a team</Link>
       </>
     );
   }
@@ -69,14 +73,9 @@ export default function Player() {
 
   return (
     <>
-      <p><Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Back to {team.name} roster</Link></p>
+      <p><Link className="btn btn-outline-secondary" to={`/team?teamId=${encodeURIComponent(team.id)}`}>Back to {team.name} roster</Link></p>
       <h1>Player profiles</h1>
       <p>Choose a player to view their linked Riot accounts and best supported-region Solo/Duo rank.</p>
-
-      <figure>
-        <img src="/player-avatar.svg" width="160" height="160" alt="Original illustrated TeamView player portrait" />
-        <figcaption>Sample player portrait. Rank and match information are demonstration data.</figcaption>
-      </figure>
 
       {team.players.length > 0 ? (
         <>
@@ -189,7 +188,7 @@ export default function Player() {
         <p>TeamView's backend verifies each account and retrieves its regional Solo/Duo rank. The Riot API key is never exposed to the browser.</p>
       </section>
 
-      <p><Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>
+      <p><Link className="btn btn-primary" to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import LiveActivity from '../components/LiveActivity.jsx';
+import RankEmblem from '../components/RankEmblem.jsx';
 import { useApp } from '../context/AppContext.jsx';
 
 function newAccountField() {
@@ -35,7 +36,7 @@ export default function Team() {
       <>
         <h1>No team selected</h1>
         <p>Create a team before managing a roster.</p>
-        <Link to="/new-team">Create a team</Link>
+        <Link className="btn btn-primary" to="/new-team">Create a team</Link>
       </>
     );
   }
@@ -97,7 +98,11 @@ export default function Team() {
       <header>
         <h1>{team.name}</h1>
         <p>Roster overview · Ranked Solo/Duo · Region: {team.region}</p>
-        <p><Link to="/teams">Back to my teams</Link> · <a href="#add-player">Add a player</a> · <Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Open coaching workspace</Link></p>
+        <p>
+          <Link className="btn btn-outline-light btn-sm me-2" to="/teams">Back to my teams</Link>
+          <a className="btn btn-outline-light btn-sm me-2" href="#add-player">Add a player</a>
+          <Link className="btn btn-outline-light btn-sm" to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Open coaching workspace</Link>
+        </p>
         <img src="/team-banner.svg" width="960" height="320" alt="Illustration of a connected five-player strategy path" />
       </header>
 
@@ -122,9 +127,7 @@ export default function Team() {
             <tr>
               <th scope="col">Position</th>
               <th scope="col">Player</th>
-              <th scope="col">Portrait</th>
               <th scope="col">Solo queue rank</th>
-              <th scope="col">Solo/Duo accounts</th>
               <th scope="col">Coach note</th>
               <th scope="col">Profile</th>
               <th scope="col">Roster action</th>
@@ -134,24 +137,19 @@ export default function Team() {
             {filteredPlayers.map((player) => (
               <tr key={player.id}>
                 <th scope="row">{player.position}</th>
-                <td>{player.name}</td>
-                <td><img src="/player-avatar.svg" width="48" height="48" alt="" /></td>
-                <td>{player.rank}</td>
                 <td>
-                  {player.accounts?.length ? (
-                    <ul className="mb-0 ps-3">
-                      {player.accounts.map((account) => (
-                        <li key={account.puuid}>{account.riotId} — {account.soloQueueRank ? `${account.soloQueueRank.label}, ${account.soloQueueRank.leaguePoints} LP` : 'Unranked'}</li>
-                      ))}
-                    </ul>
-                  ) : 'Sample roster'}
+                  <span className="d-flex align-items-center gap-2">
+                    <RankEmblem player={player} size={48} />
+                    <span>{player.name}</span>
+                  </span>
                 </td>
+                <td>{player.rank}</td>
                 <td>{player.focus}</td>
-                <td><Link to={`/player?teamId=${encodeURIComponent(team.id)}&playerId=${encodeURIComponent(player.id)}`}>View player</Link></td>
+                <td><Link className="btn btn-sm btn-primary" to={`/player?teamId=${encodeURIComponent(team.id)}&playerId=${encodeURIComponent(player.id)}`}>View player</Link></td>
                 <td><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => handleRemovePlayer(player)}>Remove</button></td>
               </tr>
             ))}
-            {filteredPlayers.length === 0 && <tr><td colSpan="8">No players match this filter.</td></tr>}
+            {filteredPlayers.length === 0 && <tr><td colSpan="6">No players match this filter.</td></tr>}
           </tbody>
         </table>
         <h3 id="add-player">Add a player</h3>
