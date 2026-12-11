@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { connectDatabase } from './db.js';
 import { formatSoloQueueRank, highestRankedAccount } from './rank.js';
+import { riotRegionForTag } from './region.js';
 
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 const app = express();
@@ -17,8 +18,6 @@ dotenv.config({ path: path.join(serviceDirectory, '.env') });
 const sessionCookieName = 'teamview_session';
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const maximumAccountsPerPlayer = 5;
-const accountRoutingHost = 'americas.api.riotgames.com';
-const platformRoutingHost = 'na1.api.riotgames.com';
 
 let collections;
 let activityWebSockets;
@@ -182,20 +181,24 @@ async function riotAccountLookup(riotId) {
   }
   const gameName = requireText(match[1], 'Game name', 64);
   const tagLine = requireText(match[2], 'Tag line', 16);
-  const accountUrl = `https://${accountRoutingHost}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
+  const region = riotRegionForTag(tagLine);
+  if (!region) {
+    throw apiError(400, 'Use a supported Riot platform tag, such as NA1, BR1, EUW1, EUN1, KR, JP1, OC1, or VN2.');
+  }
+  const accountUrl = `https://${region.accountRoutingHost}/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
   const account = await riotRequest(accountUrl);
   if (!account.puuid || !account.gameName || !account.tagLine) {
     console.error('Riot account lookup returned an incomplete account record.');
     throw apiError(502, 'Riot returned incomplete account information.');
   }
 
-  const summonerUrl = `https://${platformRoutingHost}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`;
+  const summonerUrl = `https://${region.platformRoutingHost}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`;
   const summoner = await riotRequest(summonerUrl);
   if (!summoner.id) {
-    throw apiError(404, 'Riot account was found, but no North American League of Legends profile was found.');
+    throw apiError(404, 'Riot account was found, but no League of Legends profile was found on the selected platform.');
   }
 
-  const leagueUrl = `https://${platformRoutingHost}/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`;
+  const leagueUrl = `https://${region.platformRoutingHost}/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`;
   const leagueEntries = await riotRequest(leagueUrl);
   if (!Array.isArray(leagueEntries)) {
     console.error('Riot ranked lookup returned an invalid response.');
@@ -220,6 +223,7 @@ async function riotAccountLookup(riotId) {
     gameName: account.gameName,
     tagLine: account.tagLine,
     riotId: `${account.gameName}#${account.tagLine}`,
+    platform: region.platform,
     soloQueueRank,
   };
 }
@@ -355,7 +359,7 @@ app.post('/api/teams', async (request, response, next) => {
       id: randomUUID(),
       ownerId: request.user.id,
       name,
-      region: 'North America',
+      region: 'Global',
       createdAt: now,
       updatedAt: now,
       players: [],

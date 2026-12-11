@@ -31,7 +31,7 @@ export default function NewTeam() {
   return (
     <>
       <h1>Create a team</h1>
-      <p>Set up a North American coaching workspace, then add players and assign their starting positions.</p>
+      <p>Set up a coaching workspace, then add players and assign their starting positions.</p>
       <form onSubmit={handleSubmit}>
         <fieldset>
           <legend>Team details</legend>

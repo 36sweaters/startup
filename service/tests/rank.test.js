@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareSoloQueueRanks, formatSoloQueueRank, highestRankedAccount } from '../rank.js';
+import { riotRegionForTag } from '../region.js';
 
 test('a higher tier outranks a lower tier regardless of LP', () => {
   const platinum = { tier: 'PLATINUM', division: 'I', leaguePoints: 999 };
@@ -35,4 +36,12 @@ test('formatSoloQueueRank omits divisions for Master-tier ranks', () => {
   assert.equal(formatSoloQueueRank({ tier: 'PLATINUM', division: 'III' }), 'Platinum III');
   assert.equal(formatSoloQueueRank({ tier: 'GRANDMASTER', division: 'I' }), 'Grandmaster');
   assert.equal(formatSoloQueueRank(null), 'Unranked');
+});
+
+test('Riot platform tags select their account and platform routing hosts', () => {
+  assert.equal(riotRegionForTag('NA1').accountRoutingHost, 'americas.api.riotgames.com');
+  assert.equal(riotRegionForTag('EUW').platformRoutingHost, 'euw1.api.riotgames.com');
+  assert.equal(riotRegionForTag('KR').accountRoutingHost, 'asia.api.riotgames.com');
+  assert.equal(riotRegionForTag('VN2').platformRoutingHost, 'vn2.api.riotgames.com');
+  assert.equal(riotRegionForTag('unknown'), null);
 });

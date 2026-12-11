@@ -117,7 +117,7 @@ export default function Team() {
           </div>
         </div>
         <table className="table table-hover align-middle">
-          <caption>Ranks are based on the highest North American Solo/Duo account linked to each player.</caption>
+          <caption>Ranks are based on the highest supported-region Solo/Duo account linked to each player.</caption>
           <thead>
             <tr>
               <th scope="col">Position</th>
@@ -167,7 +167,7 @@ export default function Team() {
             </select>
           </div>
           <div className="col-12">
-            <label>Solo/Duo Riot IDs (North America)</label>
+            <label>Solo/Duo Riot IDs</label>
             {accountFields.map((field, index) => (
               <div className="input-group mb-2" key={field.id}>
                 <span className="input-group-text">Account {index + 1}</span>

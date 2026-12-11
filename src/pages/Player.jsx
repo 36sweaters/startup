@@ -79,7 +79,7 @@ export default function Player() {
     <>
       <p><Link to={`/team?teamId=${encodeURIComponent(team.id)}`}>Back to {team.name} roster</Link></p>
       <h1>Player profiles</h1>
-      <p>Choose a player to view their linked Riot accounts and best North American Solo/Duo rank.</p>
+      <p>Choose a player to view their linked Riot accounts and best supported-region Solo/Duo rank.</p>
 
       <figure>
         <img src="/player-avatar.svg" width="160" height="160" alt="Original illustrated TeamView player portrait" />
@@ -97,7 +97,7 @@ export default function Player() {
               <PlayerSummary player={player} />
               <section aria-labelledby="riot-accounts-heading">
                 <h2 id="riot-accounts-heading">Linked Solo/Duo accounts</h2>
-                <p>Ranks are refreshed from Riot's North American Solo/Duo league data. The displayed player rank is the highest rank among these accounts.</p>
+                <p>Ranks are refreshed from each linked Riot account's regional Solo/Duo league data. The displayed player rank is the highest rank among these accounts.</p>
                 {player.accounts?.length ? (
                   <ul>
                     {player.accounts.map((account) => (
@@ -114,7 +114,7 @@ export default function Player() {
                   <p>No Solo/Duo Riot accounts are linked yet.</p>
                 )}
                 <form className="mb-3" onSubmit={handleLinkAccounts}>
-                  <label>Link North American Solo/Duo accounts</label>
+                  <label>Link Solo/Duo accounts</label>
                   {accountFields.map((field, index) => (
                     <div className="input-group mb-2" key={field.id}>
                       <span className="input-group-text">Account {index + 1}</span>
@@ -198,7 +198,7 @@ export default function Player() {
 
       <section aria-labelledby="api-heading">
         <h2 id="api-heading">Riot account service</h2>
-        <p>TeamView's backend verifies each account and retrieves its North American Solo/Duo rank. The Riot API key is never exposed to the browser.</p>
+        <p>TeamView's backend verifies each account and retrieves its regional Solo/Duo rank. The Riot API key is never exposed to the browser.</p>
       </section>
 
       <p><Link to={`/coaching?teamId=${encodeURIComponent(team.id)}`}>Add a coaching note</Link></p>

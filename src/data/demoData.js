@@ -5,7 +5,7 @@ export function createDefaultData() {
       {
         id: 'demo-team',
         name: 'Esports Team',
-        region: 'North America',
+        region: 'Global',
         updatedAt: new Date().toISOString(),
         players: [
           { id: 'aj1', name: 'AJ1', position: 'Top', rank: 'Platinum III', trend: '+20 LP', focus: 'Strong laning consistency' },
