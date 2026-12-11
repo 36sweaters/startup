@@ -3,8 +3,10 @@ import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { createHash, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { WebSocket, WebSocketServer } from 'ws';
 import { connectDatabase } from './db.js';
 import { formatSoloQueueRank, highestRankedAccount } from './rank.js';
 
@@ -19,6 +21,26 @@ const accountRoutingHost = 'americas.api.riotgames.com';
 const platformRoutingHost = 'na1.api.riotgames.com';
 
 let collections;
+let activityWebSockets;
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  for (const part of (cookieHeader || '').split(';')) {
+    const separator = part.indexOf('=');
+    if (separator > 0) {
+      cookies[part.slice(0, separator).trim()] = decodeURIComponent(part.slice(separator + 1).trim());
+    }
+  }
+  return cookies;
+}
+
+function sendActivityToOwner(ownerId, activity) {
+  for (const [socket, socketOwnerId] of activityWebSockets.entries()) {
+    if (socketOwnerId === ownerId && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'activity', activity }));
+    }
+  }
+}
 
 function apiError(status, message) {
   const error = new Error(message);
@@ -82,12 +104,14 @@ function currentUserTeam(request, teamId) {
 }
 
 async function addActivity(ownerId, message) {
-  await collections.activities.insertOne({
+  const activity = {
     id: randomUUID(),
     ownerId,
     message,
     createdAt: new Date().toISOString(),
-  });
+  };
+  await collections.activities.insertOne(activity);
+  sendActivityToOwner(ownerId, activity);
 }
 
 function setSessionCookie(response, token, expiresAt) {
@@ -578,15 +602,64 @@ app.use((error, request, response, next) => {
 
 const database = await connectDatabase();
 collections = database.collections;
+activityWebSockets = new Map();
+
+const httpServer = createServer(app);
+const webSocketServer = new WebSocketServer({ noServer: true });
+
+async function authenticateWebSocket(request) {
+  const token = parseCookies(request.headers.cookie)[sessionCookieName];
+  if (!token) {
+    return null;
+  }
+  const session = await collections.sessions.findOne({ tokenHash: tokenDigest(token) });
+  if (!session || new Date(session.expiresAt).getTime() <= Date.now()) {
+    return null;
+  }
+  return await collections.users.findOne({ id: session.userId }) ?? null;
+}
+
+httpServer.on('upgrade', async (request, socket, head) => {
+  if (request.url !== '/ws') {
+    socket.destroy();
+    return;
+  }
+
+  try {
+    const user = await authenticateWebSocket(request);
+    if (!user) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
+      activityWebSockets.set(webSocket, user.id);
+      webSocket.send(JSON.stringify({
+        type: 'connected',
+        message: `Connected live updates for ${user.displayName}.`,
+      }));
+      webSocket.on('close', () => activityWebSockets.delete(webSocket));
+    });
+  } catch (error) {
+    console.error('WebSocket authentication failed.', error);
+    socket.destroy();
+  }
+});
+
 process.on('SIGINT', async () => {
+  webSocketServer.close();
+  await new Promise((resolve) => httpServer.close(resolve));
   await database.client.close();
   process.exit(0);
 });
 process.on('SIGTERM', async () => {
+  webSocketServer.close();
+  await new Promise((resolve) => httpServer.close(resolve));
   await database.client.close();
   process.exit(0);
 });
 
-app.listen(port, () => {
+httpServer.listen(port, () => {
   console.log(`TeamView service listening on port ${port} with MongoDB database ${database.database.databaseName}.`);
 });

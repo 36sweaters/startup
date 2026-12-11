@@ -10,6 +10,7 @@ export function AppProvider({ children }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [webSocketStatus, setWebSocketStatus] = useState('disconnected');
 
   const loadWorkspace = useCallback(async () => {
     const [nextTeams, nextPlans, nextActivities] = await Promise.all([
@@ -62,6 +63,64 @@ export function AppProvider({ children }) {
       active = false;
     };
   }, [loadWorkspace]);
+
+  useEffect(() => {
+    if (!user) {
+      setWebSocketStatus('disconnected');
+      return undefined;
+    }
+
+    let socket;
+    let reconnectTimer;
+    let active = true;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+
+    function connect() {
+      setWebSocketStatus('connecting');
+      socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+      socket.addEventListener('open', () => {
+        if (active) {
+          setWebSocketStatus('connected');
+        }
+      });
+
+      socket.addEventListener('message', (event) => {
+        if (!active) {
+          return;
+        }
+        try {
+          const message = JSON.parse(event.data);
+          if (message.type === 'activity') {
+            setActivities((current) => [
+              message.activity,
+              ...current.filter((activity) => activity.id !== message.activity.id),
+            ].slice(0, 20));
+          }
+        } catch (parseError) {
+          console.error('Could not read TeamView WebSocket message.', parseError);
+        }
+      });
+
+      socket.addEventListener('close', () => {
+        if (active) {
+          setWebSocketStatus('disconnected');
+          reconnectTimer = window.setTimeout(connect, 3000);
+        }
+      });
+
+      socket.addEventListener('error', () => {
+        socket.close();
+      });
+    }
+
+    connect();
+    return () => {
+      active = false;
+      window.clearTimeout(reconnectTimer);
+      socket?.close();
+    };
+  }, [user]);
 
   const authenticate = useCallback(async (endpoint, credentials) => {
     const { user: authenticatedUser } = await apiFetch(endpoint, {
@@ -183,6 +242,7 @@ export function AppProvider({ children }) {
     activities,
     loading,
     error,
+    webSocketStatus,
     login,
     register,
     logout,
@@ -202,6 +262,7 @@ export function AppProvider({ children }) {
     activities,
     loading,
     error,
+    webSocketStatus,
     login,
     register,
     logout,

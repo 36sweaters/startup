@@ -109,7 +109,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Simon prerequisite** - The Simon React app was deployed at [simon.cs260.click](https://simon.cs260.click).
 - [x] **GitHub link and author name** - The shared header and footer display Carter Behrend and link to [the TeamView repository](https://github.com/36sweaters/startup).
 - [x] **Interactive demo session** - The home page registers and signs into a backend account; the shared header provides sign out. Passwords are sent only to the backend for hashing and verification.
-- [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. Authenticated application data persists in the service JSON store.
+- [x] **Team and roster management** - Create and remove teams, add and remove roster players, search by name, and filter by position. Roster lists automatically sort Top, Jungle, Mid, Bottom, Support, then substitutes. Authenticated application data persists in MongoDB.
 - [x] **Player profiles** - Select a team member, see each linked Riot account and its Solo/Duo rank, and refresh account data. Seeded sample ranks and LP values remain clearly identified as non-live data.
 - [x] **Coaching plans** - Choose a team and recipient, then save and delete plans through the protected service. No Discord request is sent.
 - [x] **External and realtime services** - Riot account refreshes call Riot Account-V1, Summoner-V4, and League-V4 through the backend. A `useEffect` interval polls the protected activity endpoint and cleans up when the page unmounts.
@@ -170,9 +170,11 @@ For local MongoDB:
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Backend listens for WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **WebSocket data displayed** - I did not complete this part of the deliverable.
-- [ ] **Application is fully functional** - I did not complete this part of the deliverable.
+- [x] **Prerequisites** - TeamView has a prominent GitHub repository link and documents the backend, database, authentication, Riot integration, and WebSocket implementation in this repository.
+- [x] **Backend listens for WebSocket connection** - Express shares an HTTP server with a `ws` WebSocketServer. Connections to `/ws` are authenticated using the same HttpOnly TeamView session cookie used by protected API routes.
+- [x] **Frontend makes WebSocket connection** - The React app opens a browser `WebSocket` connection after login and reconnects automatically if the connection drops.
+- [x] **Data sent over WebSocket connection** - MongoDB-backed team, roster, player, account, coaching-plan, and sign-in events are converted into activity records and pushed from the backend to the owner's live connection.
+- [x] **WebSocket data displayed** - The Live team activity interface displays the connection state and new activity messages as soon as they arrive.
+- [x] **Application is fully functional** - TeamView no longer depends on polling for live activity updates. REST endpoints remain the source of truth for CRUD operations, MongoDB persists the data, and WebSockets push notifications for subsequent changes.
+
+The Vite development server proxies `/ws` to the Express backend on port 4000 with WebSocket support enabled.

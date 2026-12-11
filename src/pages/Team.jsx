@@ -7,6 +7,15 @@ function newAccountField() {
   return { id: `${Date.now()}-${Math.random()}`, riotId: '' };
 }
 
+const positionOrder = {
+  Top: 0,
+  Jungle: 1,
+  Mid: 2,
+  Bottom: 3,
+  Support: 4,
+  Substitute: 5,
+};
+
 export default function Team() {
   const { teams, addPlayer, removePlayer } = useApp();
   const [searchParams] = useSearchParams();
@@ -31,10 +40,15 @@ export default function Team() {
     );
   }
 
-  const filteredPlayers = team.players.filter((player) => (
-    player.name.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (positionFilter === 'all' || player.position === positionFilter)
-  ));
+  const filteredPlayers = team.players
+    .filter((player) => (
+      player.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+      (positionFilter === 'all' || player.position === positionFilter)
+    ))
+    .sort((firstPlayer, secondPlayer) => (
+      (positionOrder[firstPlayer.position] ?? Number.MAX_SAFE_INTEGER) -
+      (positionOrder[secondPlayer.position] ?? Number.MAX_SAFE_INTEGER)
+    ));
 
   async function handleAddPlayer(event) {
     event.preventDefault();

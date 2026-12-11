@@ -37,3 +37,9 @@ Interesting things I have learned about HTML
 - Store only bcrypt password hashes. An HttpOnly session cookie prevents frontend JavaScript from reading the authentication token.
 - Express can serve the Vite `dist` bundle from a `public` folder after deployment, with a history fallback for React Router routes.
 - JSON file storage is useful for a small coursework service but should be replaced by a database for production use or multiple server instances.
+- WebSockets keep a persistent full-duplex connection after the HTTP upgrade, so they are useful for server-pushed live updates without polling.
+- Authenticate WebSocket connections too: browser cookies are sent during the upgrade, and the backend must validate the session before opening the message channel.
+- A shared Node HTTP server can host both Express routes and a `ws` WebSocketServer; handle upgrades on a dedicated `/ws` path.
+- Send only owner-scoped WebSocket activity to connected clients, and keep MongoDB operations as the source of truth.
+- Browser WebSocket URLs use `wss:` for HTTPS sites and `ws:` for local HTTP sites.
+- Vite needs `ws: true` when proxying `/ws` during local development.
