@@ -3,68 +3,21 @@ import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { connectDatabase } from './db.js';
 import { formatSoloQueueRank, highestRankedAccount } from './rank.js';
 
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 const app = express();
 const serviceDirectory = path.dirname(fileURLToPath(import.meta.url));
-const dataDirectory = path.join(serviceDirectory, 'data');
-const dataFile = path.join(dataDirectory, 'store.json');
 const sessionCookieName = 'teamview_session';
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const maximumAccountsPerPlayer = 5;
 const accountRoutingHost = 'americas.api.riotgames.com';
 const platformRoutingHost = 'na1.api.riotgames.com';
 
-function emptyStore() {
-  return { users: [], sessions: [], teams: [], plans: [], activities: [] };
-}
-
-async function loadStore() {
-  await mkdir(dataDirectory, { recursive: true });
-  try {
-    const saved = await readFile(dataFile, 'utf8');
-    const parsed = JSON.parse(saved);
-    for (const key of ['users', 'sessions', 'teams', 'plans', 'activities']) {
-      if (!Array.isArray(parsed[key])) {
-        throw new Error(`Data store is missing the ${key} collection.`);
-      }
-    }
-    for (const team of parsed.teams) {
-      team.region = 'North America';
-      for (const player of team.players) {
-        if (!Array.isArray(player.accounts)) {
-          player.accounts = player.riotAccount ? [player.riotAccount] : [];
-          delete player.riotAccount;
-        }
-      }
-    }
-    return parsed;
-  } catch (error) {
-    if (error.code === 'ENOENT') {
-      const store = emptyStore();
-      await writeFile(dataFile, JSON.stringify(store, null, 2), 'utf8');
-      return store;
-    }
-    throw error;
-  }
-}
-
-let store;
-let pendingWrite = Promise.resolve();
-
-function persistStore() {
-  pendingWrite = pendingWrite.catch(() => {}).then(async () => {
-    await mkdir(dataDirectory, { recursive: true });
-    const temporaryFile = `${dataFile}.${randomUUID()}.tmp`;
-    await writeFile(temporaryFile, JSON.stringify(store, null, 2), 'utf8');
-    await rename(temporaryFile, dataFile);
-  });
-  return pendingWrite;
-}
+let collections;
 
 function apiError(status, message) {
   const error = new Error(message);
@@ -95,42 +48,45 @@ function getSessionToken(request) {
   return request.cookies[sessionCookieName];
 }
 
-function findCurrentUser(request) {
+async function findCurrentUser(request) {
   const token = getSessionToken(request);
   if (!token) {
     return null;
   }
 
   const digest = tokenDigest(token);
-  const session = store.sessions.find((item) => item.tokenHash === digest);
-  if (!session || Date.parse(session.expiresAt) <= Date.now()) {
+  const session = await collections.sessions.findOne({ tokenHash: digest });
+  if (!session || new Date(session.expiresAt).getTime() <= Date.now()) {
     return null;
   }
-  return store.users.find((item) => item.id === session.userId) ?? null;
+  return await collections.users.findOne({ id: session.userId }) ?? null;
 }
 
-function requireAuth(request, response, next) {
-  const user = findCurrentUser(request);
-  if (!user) {
-    response.status(401).json({ error: 'Sign in to use this endpoint.' });
-    return;
+async function requireAuth(request, response, next) {
+  try {
+    const user = await findCurrentUser(request);
+    if (!user) {
+      response.status(401).json({ error: 'Sign in to use this endpoint.' });
+      return;
+    }
+    request.user = user;
+    next();
+  } catch (error) {
+    next(error);
   }
-  request.user = user;
-  next();
 }
 
 function currentUserTeam(request, teamId) {
-  return store.teams.find((team) => team.id === teamId && team.ownerId === request.user.id);
+  return collections.teams.findOne({ id: teamId, ownerId: request.user.id });
 }
 
-function addActivity(ownerId, message) {
-  store.activities.unshift({
+async function addActivity(ownerId, message) {
+  await collections.activities.insertOne({
     id: randomUUID(),
     ownerId,
     message,
     createdAt: new Date().toISOString(),
   });
-  store.activities = store.activities.slice(0, 1000);
 }
 
 function setSessionCookie(response, token, expiresAt) {
@@ -146,13 +102,12 @@ function setSessionCookie(response, token, expiresAt) {
 async function createSession(user, response) {
   const token = randomUUID();
   const expiresAt = new Date(Date.now() + sessionLifetimeMs);
-  store.sessions = store.sessions.filter((session) => Date.parse(session.expiresAt) > Date.now());
-  store.sessions.push({
+  await collections.sessions.deleteMany({ expiresAt: { $lt: new Date() } });
+  await collections.sessions.insertOne({
     tokenHash: tokenDigest(token),
     userId: user.id,
-    expiresAt: expiresAt.toISOString(),
+    expiresAt,
   });
-  await persistStore();
   setSessionCookie(response, token, expiresAt);
 }
 
@@ -291,7 +246,7 @@ app.post('/api/auth/register', async (request, response, next) => {
     if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
       throw apiError(400, 'Password must be between 8 and 128 characters.');
     }
-    if (store.users.some((user) => user.email === email)) {
+    if (await collections.users.findOne({ email })) {
       throw apiError(409, 'An account with that email already exists.');
     }
 
@@ -302,12 +257,15 @@ app.post('/api/auth/register', async (request, response, next) => {
       passwordHash: await bcrypt.hash(password, 12),
       createdAt: new Date().toISOString(),
     };
-    store.users.push(user);
-    addActivity(user.id, `${displayName} created a TeamView account.`);
-    await persistStore();
+    await collections.users.insertOne(user);
+    await addActivity(user.id, `${displayName} created a TeamView account.`);
     await createSession(user, response);
     response.status(201).json({ user: publicUser(user) });
   } catch (error) {
+    if (error.code === 11000) {
+      next(apiError(409, 'An account with that email already exists.'));
+      return;
+    }
     next(error);
   }
 });
@@ -316,14 +274,13 @@ app.post('/api/auth/login', async (request, response, next) => {
   try {
     const email = requireText(request.body.email, 'Email', 254).toLowerCase();
     const password = request.body.password;
-    const user = store.users.find((item) => item.email === email);
+    const user = await collections.users.findOne({ email });
     if (!user || typeof password !== 'string' || !(await bcrypt.compare(password, user.passwordHash))) {
       throw apiError(401, 'Email or password is incorrect.');
     }
 
     await createSession(user, response);
-    addActivity(user.id, `${user.displayName} signed in.`);
-    await persistStore();
+    await addActivity(user.id, `${user.displayName} signed in.`);
     response.json({ user: publicUser(user) });
   } catch (error) {
     next(error);
@@ -334,18 +291,21 @@ app.post('/api/auth/logout', requireAuth, async (request, response, next) => {
   try {
     const token = getSessionToken(request);
     const digest = tokenDigest(token);
-    store.sessions = store.sessions.filter((session) => session.tokenHash !== digest);
+    await collections.sessions.deleteOne({ tokenHash: digest });
     response.clearCookie(sessionCookieName, { httpOnly: true, sameSite: 'lax', path: '/' });
-    await persistStore();
     response.status(204).end();
   } catch (error) {
     next(error);
   }
 });
 
-app.get('/api/auth/me', (request, response) => {
-  const user = findCurrentUser(request);
-  response.json({ user: user ? publicUser(user) : null });
+app.get('/api/auth/me', async (request, response, next) => {
+  try {
+    const user = await findCurrentUser(request);
+    response.json({ user: user ? publicUser(user) : null });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get('/api/profile', requireAuth, (request, response) => {
@@ -354,8 +314,9 @@ app.get('/api/profile', requireAuth, (request, response) => {
 
 app.use('/api', requireAuth);
 
-app.get('/api/teams', (request, response) => {
-  response.json(store.teams.filter((team) => team.ownerId === request.user.id));
+app.get('/api/teams', async (request, response) => {
+  const teams = await collections.teams.find({ ownerId: request.user.id }).sort({ createdAt: -1 }).toArray();
+  response.json(teams);
 });
 
 app.post('/api/teams', async (request, response, next) => {
@@ -371,9 +332,8 @@ app.post('/api/teams', async (request, response, next) => {
       updatedAt: now,
       players: [],
     };
-    store.teams.unshift(team);
-    addActivity(request.user.id, `${team.name} was created.`);
-    await persistStore();
+    await collections.teams.insertOne(team);
+    await addActivity(request.user.id, `${team.name} was created.`);
     response.status(201).json(team);
   } catch (error) {
     next(error);
@@ -382,14 +342,13 @@ app.post('/api/teams', async (request, response, next) => {
 
 app.delete('/api/teams/:teamId', async (request, response, next) => {
   try {
-    const team = currentUserTeam(request, request.params.teamId);
+    const team = await currentUserTeam(request, request.params.teamId);
     if (!team) {
       throw apiError(404, 'Team not found.');
     }
-    store.teams = store.teams.filter((item) => item.id !== team.id);
-    store.plans = store.plans.filter((plan) => plan.teamId !== team.id);
-    addActivity(request.user.id, `${team.name} was removed.`);
-    await persistStore();
+    await collections.teams.deleteOne({ id: team.id, ownerId: request.user.id });
+    await collections.plans.deleteMany({ teamId: team.id, ownerId: request.user.id });
+    await addActivity(request.user.id, `${team.name} was removed.`);
     response.status(204).end();
   } catch (error) {
     next(error);
@@ -398,7 +357,7 @@ app.delete('/api/teams/:teamId', async (request, response, next) => {
 
 app.post('/api/teams/:teamId/players', async (request, response, next) => {
   try {
-    const team = currentUserTeam(request, request.params.teamId);
+    const team = await currentUserTeam(request, request.params.teamId);
     if (!team) {
       throw apiError(404, 'Team not found.');
     }
@@ -435,8 +394,8 @@ app.post('/api/teams/:teamId/players', async (request, response, next) => {
     updatePlayerRanks(player, accounts);
     team.players.push(player);
     team.updatedAt = now;
-    addActivity(request.user.id, `${name} was added to ${team.name} as ${position} with ${accounts.length} Riot account(s).`);
-    await persistStore();
+    await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
+    await addActivity(request.user.id, `${name} was added to ${team.name} as ${position} with ${accounts.length} Riot account(s).`);
     response.status(201).json(player);
   } catch (error) {
     next(error);
@@ -445,7 +404,7 @@ app.post('/api/teams/:teamId/players', async (request, response, next) => {
 
 app.delete('/api/teams/:teamId/players/:playerId', async (request, response, next) => {
   try {
-    const team = currentUserTeam(request, request.params.teamId);
+    const team = await currentUserTeam(request, request.params.teamId);
     if (!team) {
       throw apiError(404, 'Team not found.');
     }
@@ -456,8 +415,8 @@ app.delete('/api/teams/:teamId/players/:playerId', async (request, response, nex
 
     team.players = team.players.filter((item) => item.id !== player.id);
     team.updatedAt = new Date().toISOString();
-    addActivity(request.user.id, `${player.name} was removed from ${team.name}.`);
-    await persistStore();
+    await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
+    await addActivity(request.user.id, `${player.name} was removed from ${team.name}.`);
     response.status(204).end();
   } catch (error) {
     next(error);
@@ -466,7 +425,7 @@ app.delete('/api/teams/:teamId/players/:playerId', async (request, response, nex
 
 app.post('/api/teams/:teamId/players/:playerId/refresh', async (request, response, next) => {
   try {
-    const team = currentUserTeam(request, request.params.teamId);
+    const team = await currentUserTeam(request, request.params.teamId);
     const player = team?.players.find((item) => item.id === request.params.playerId);
     if (!team || !player) {
       throw apiError(404, 'Player not found.');
@@ -479,21 +438,22 @@ app.post('/api/teams/:teamId/players/:playerId/refresh', async (request, respons
     updatePlayerRanks(player, accounts);
     player.lastRiotRefresh = new Date().toISOString();
     team.updatedAt = player.lastRiotRefresh;
-    addActivity(request.user.id, `Riot accounts and Solo/Duo ranks refreshed for ${player.name}.`);
-    await persistStore();
+    await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
+    await addActivity(request.user.id, `Riot accounts and Solo/Duo ranks refreshed for ${player.name}.`);
     response.json(player);
   } catch (error) {
     next(error);
   }
 });
 
-app.get('/api/plans', (request, response) => {
-  response.json(store.plans.filter((plan) => plan.ownerId === request.user.id));
+app.get('/api/plans', async (request, response) => {
+  const plans = await collections.plans.find({ ownerId: request.user.id }).sort({ createdAt: -1 }).toArray();
+  response.json(plans);
 });
 
 app.post('/api/plans', async (request, response, next) => {
   try {
-    const team = currentUserTeam(request, request.body.teamId);
+    const team = await currentUserTeam(request, request.body.teamId);
     if (!team) {
       throw apiError(404, 'Team not found.');
     }
@@ -517,9 +477,8 @@ app.post('/api/plans', async (request, response, next) => {
       createdAt: new Date().toISOString(),
       shared: false,
     };
-    store.plans.unshift(plan);
-    addActivity(request.user.id, `Coaching plan saved for ${plan.recipientName}.`);
-    await persistStore();
+    await collections.plans.insertOne(plan);
+    await addActivity(request.user.id, `Coaching plan saved for ${plan.recipientName}.`);
     response.status(201).json(plan);
   } catch (error) {
     next(error);
@@ -528,20 +487,24 @@ app.post('/api/plans', async (request, response, next) => {
 
 app.delete('/api/plans/:planId', async (request, response, next) => {
   try {
-    const plan = store.plans.find((item) => item.id === request.params.planId && item.ownerId === request.user.id);
+    const plan = await collections.plans.findOne({ id: request.params.planId, ownerId: request.user.id });
     if (!plan) {
       throw apiError(404, 'Coaching plan not found.');
     }
-    store.plans = store.plans.filter((item) => item.id !== plan.id);
-    await persistStore();
+    await collections.plans.deleteOne({ id: plan.id, ownerId: request.user.id });
     response.status(204).end();
   } catch (error) {
     next(error);
   }
 });
 
-app.get('/api/activity', (request, response) => {
-  response.json(store.activities.filter((item) => item.ownerId === request.user.id).slice(0, 20));
+app.get('/api/activity', async (request, response) => {
+  const activities = await collections.activities
+    .find({ ownerId: request.user.id })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .toArray();
+  response.json(activities);
 });
 
 app.use('/api', (request, response) => {
@@ -576,7 +539,17 @@ app.use((error, request, response, next) => {
   });
 });
 
-store = await loadStore();
+const database = await connectDatabase();
+collections = database.collections;
+process.on('SIGINT', async () => {
+  await database.client.close();
+  process.exit(0);
+});
+process.on('SIGTERM', async () => {
+  await database.client.close();
+  process.exit(0);
+});
+
 app.listen(port, () => {
-  console.log(`TeamView service listening on port ${port}.`);
+  console.log(`TeamView service listening on port ${port} with MongoDB database ${database.database.databaseName}.`);
 });

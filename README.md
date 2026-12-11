@@ -145,15 +145,26 @@ The Riot Developer Portal issues development keys that expire; renew the key the
 
 The backend rank tests can be run from the `service` directory with `npm test`.
 
-Account credentials and app records are stored in `service/data/store.json` for this coursework prototype. This is file-backed storage, not a production database. The Riot API key and generated data file are excluded from Git. Session cookies are HttpOnly; set `SESSION_COOKIE_SECURE=true` when serving the app over HTTPS.
+Account credentials and app records are now stored in MongoDB rather than a local JSON file. The Riot API key and database configuration are excluded from Git. Session cookies are HttpOnly; set `SESSION_COOKIE_SECURE=true` when serving the app over HTTPS.
 
 ## 🚀 DB deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Stores data in MongoDB** - I did not complete this part of the deliverable.
-- [ ] **Stores credentials in MongoDB** - I did not complete this part of the deliverable.
+- [x] **Prerequisites** - TeamView has a prominent GitHub repository link in the shared header and footer.
+- [x] **MongoDB application data** - Teams, roster players, linked Riot account/rank data, coaching plans, and activity records are stored in MongoDB collections through the Node.js/Express service.
+- [x] **MongoDB credentials** - Registration and login records are stored in MongoDB. Passwords are never stored directly: the service stores bcrypt password hashes and uses HttpOnly session cookies for authorized access.
+- [x] **Authorization** - MongoDB reads and writes are scoped to the signed-in user's ID. Teams and coaching plans owned by another account cannot be viewed or modified.
+- [x] **Database configuration** - Set `MONGODB_URI` and `MONGODB_DB_NAME` in `service/.env`, or provide `service/dbConfig.json` using `uri`/`connectionString` plus optional `databaseName` (both are excluded from Git). Existing coursework-style `hostname`, `userName`, and `password` dbConfig fields are also supported.
+
+The service no longer uses `service/data/store.json` for accounts or application records. It creates indexes for users, sessions, teams, plans, and activity and uses a separate MongoDB document for each TeamView user and owned resource.
+
+For local MongoDB:
+
+1. Run MongoDB locally or use MongoDB Atlas.
+2. Copy `service/.env.example` to `service/.env`.
+3. Set `MONGODB_URI` and `MONGODB_DB_NAME=teamview`, plus `RIOT_API_KEY` and `SESSION_COOKIE_SECURE=false` if Riot lookup and local login are being used.
+4. Run `cd service`, `npm install`, and `npm start`.
 
 ## 🚀 WebSocket deliverable
 
