@@ -147,6 +147,23 @@ export function AppProvider({ children }) {
     return refreshedPlayer;
   }, [refreshActivity]);
 
+  const linkPlayerAccounts = useCallback(async (teamId, playerId, accounts) => {
+    const linkedPlayer = await apiFetch(
+      `/api/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(playerId)}/accounts`,
+      { method: 'POST', body: { accounts } },
+    );
+    setTeams((current) => current.map((team) => (
+      team.id === teamId
+        ? {
+          ...team,
+          players: team.players.map((player) => (player.id === playerId ? linkedPlayer : player)),
+        }
+        : team
+    )));
+    await refreshActivity();
+    return linkedPlayer;
+  }, [refreshActivity]);
+
   const savePlan = useCallback(async (plan) => {
     const createdPlan = await apiFetch('/api/plans', { method: 'POST', body: plan });
     setPlans((current) => [createdPlan, ...current]);
@@ -174,6 +191,7 @@ export function AppProvider({ children }) {
     addPlayer,
     removePlayer,
     refreshPlayerData,
+    linkPlayerAccounts,
     savePlan,
     removePlan,
     refreshActivity,
@@ -192,6 +210,7 @@ export function AppProvider({ children }) {
     addPlayer,
     removePlayer,
     refreshPlayerData,
+    linkPlayerAccounts,
     savePlan,
     removePlan,
     refreshActivity,

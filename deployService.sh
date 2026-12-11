@@ -24,6 +24,9 @@ npm run build # build the React front end
 cp -rf dist build/public # move the React front end to the target distribution
 cp service/*.js build # move the back end service to the target distribution
 cp service/*.json build
+if [ -f service/.env ]; then
+    cp service/.env build/.env
+fi
 
 # Step 2
 printf "\n----> Clearing out previous distribution on the target\n"

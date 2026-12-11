@@ -44,10 +44,6 @@ export default function Team() {
       setError('Enter a player display name.');
       return;
     }
-    if (accounts.length === 0) {
-      setError('Enter at least one Riot ID in gameName#tagLine format.');
-      return;
-    }
     if (accounts.length > 5) {
       setError('A player can have up to 5 Solo/Duo accounts.');
       return;
@@ -60,7 +56,9 @@ export default function Team() {
       const player = await addPlayer(team.id, { name: cleanName, accounts, position });
       setPlayerName('');
       setAccountFields([newAccountField()]);
-      setMessage(`Added ${player.name} with ${player.accounts.length} Riot account(s). Highest Solo/Duo rank: ${player.rank}.`);
+      setMessage(player.accounts.length
+        ? `Added ${player.name} with ${player.accounts.length} Riot account(s). Highest Solo/Duo rank: ${player.rank}.`
+        : `Added ${player.name}. Riot accounts can be linked later.`);
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -167,7 +165,6 @@ export default function Team() {
                     item.id === field.id ? { ...item, riotId: event.target.value } : item
                   )))}
                   placeholder="36sweaters#NA1"
-                  required={index === 0}
                 />
                 {accountFields.length > 1 && (
                   <button className="btn btn-outline-danger" type="button" aria-label={`Remove account ${index + 1}`} onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>
@@ -176,26 +173,18 @@ export default function Team() {
                 )}
               </div>
             ))}
-            <p className="form-text">Add 1–5 distinct Riot IDs. If any account cannot be verified, the player will not be added.</p>
+            <p className="form-text">Optional. Add 0–5 distinct Riot IDs now, or link accounts later from the player profile.</p>
             <button className="btn btn-outline-secondary" type="button" disabled={accountFields.length >= 5 || busy} onClick={() => setAccountFields((current) => [...current, newAccountField()])}>
               Add another Solo/Duo account
             </button>
           </div>
           <div className="col-12">
-            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Looking up Riot ID…' : 'Find account and add player'}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving player…' : 'Add player'}</button>
           </div>
         </form>
         {error && <p className="alert alert-danger mt-3" role="alert">{error}</p>}
         {message && <p className="mt-3" role="status">{message}</p>}
       </section>
-
-      <section aria-labelledby="riot-heading">
-        <h2 id="riot-heading">North American Riot accounts</h2>
-        <p>The backend verifies each Riot ID, retrieves its Solo/Duo rank, and displays the highest rank for the player. Refresh an individual player's accounts from their profile.</p>
-        <p>The API key stays on the server and is never sent to the browser.</p>
-        <p><a href="https://developer.riotgames.com/">Riot Games developer portal</a></p>
-      </section>
-
       <LiveActivity />
     </>
   );

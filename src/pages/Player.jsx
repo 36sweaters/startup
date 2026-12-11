@@ -18,8 +18,12 @@ function PlayerSummary({ player }) {
   );
 }
 
+function newAccountField() {
+  return { id: `${Date.now()}-${Math.random()}`, riotId: '' };
+}
+
 export default function Player() {
-  const { teams, refreshPlayerData } = useApp();
+  const { teams, refreshPlayerData, linkPlayerAccounts } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const teamId = searchParams.get('teamId');
   const team = teams.find((item) => item.id === teamId) ?? teams[0];
@@ -27,6 +31,8 @@ export default function Player() {
   const player = team?.players.find((item) => item.id === requestedPlayerId) ?? team?.players[0];
   const [message, setMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [accountFields, setAccountFields] = useState([newAccountField()]);
+  const [linking, setLinking] = useState(false);
 
   if (!team) {
     return (
@@ -41,6 +47,32 @@ export default function Player() {
   function handlePlayerChange(event) {
     setSearchParams({ teamId: team.id, playerId: event.target.value });
     setMessage('');
+    setAccountFields([newAccountField()]);
+  }
+
+  async function handleLinkAccounts(event) {
+    event.preventDefault();
+    const accounts = accountFields.map((field) => field.riotId.trim()).filter(Boolean);
+    if (accounts.length === 0) {
+      setMessage('Enter at least one Riot ID in gameName#tagLine format.');
+      return;
+    }
+    if (accounts.length > 5) {
+      setMessage('Link up to 5 Solo/Duo accounts per player.');
+      return;
+    }
+
+    setLinking(true);
+    setMessage('');
+    try {
+      const linkedPlayer = await linkPlayerAccounts(team.id, player.id, accounts);
+      setAccountFields([newAccountField()]);
+      setMessage(`Linked ${linkedPlayer.accounts.length} Riot account(s). Highest rank: ${linkedPlayer.rank}.`);
+    } catch (requestError) {
+      setMessage(requestError.message);
+    } finally {
+      setLinking(false);
+    }
   }
 
   return (
@@ -79,8 +111,36 @@ export default function Player() {
                     ))}
                   </ul>
                 ) : (
-                  <p>No Riot accounts are linked to this sample player.</p>
+                  <p>No Solo/Duo Riot accounts are linked yet.</p>
                 )}
+                <form className="mb-3" onSubmit={handleLinkAccounts}>
+                  <label>Link North American Solo/Duo accounts</label>
+                  {accountFields.map((field, index) => (
+                    <div className="input-group mb-2" key={field.id}>
+                      <span className="input-group-text">Account {index + 1}</span>
+                      <input
+                        className="form-control"
+                        aria-label={`Riot ID account ${index + 1}`}
+                        value={field.riotId}
+                        onChange={(event) => setAccountFields((current) => current.map((item) => (
+                          item.id === field.id ? { ...item, riotId: event.target.value } : item
+                        )))}
+                        placeholder="36sweaters#NA1"
+                      />
+                      {accountFields.length > 1 && (
+                        <button className="btn btn-outline-danger" type="button" onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button className="btn btn-outline-secondary me-2" type="button" disabled={accountFields.length >= 5 || linking} onClick={() => setAccountFields((current) => [...current, newAccountField()])}>
+                    Add another account
+                  </button>
+                  <button className="btn btn-primary" type="submit" disabled={linking}>
+                    {linking ? 'Verifying accounts…' : 'Link accounts'}
+                  </button>
+                </form>
                 <button className="btn btn-outline-primary" type="button" disabled={!player.accounts?.length || refreshing} onClick={async () => {
                   setMessage('');
                   setRefreshing(true);

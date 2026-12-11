@@ -43,7 +43,7 @@ export default function NewTeam() {
         {error && <p className="alert alert-danger" role="alert">{error}</p>}
         <p><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create team'}</button></p>
       </form>
-      <p>After creating a team, add players from their verified Riot IDs on its dashboard.</p>
+      <p>After creating a team, add players to the roster with or without Solo/Duo Riot IDs.</p>
       <p><Link to="/teams">Back to my teams</Link></p>
     </>
   );

@@ -367,15 +367,18 @@ app.post('/api/teams/:teamId/players', async (request, response, next) => {
     if (!['Top', 'Jungle', 'Mid', 'Bottom', 'Support', 'Substitute'].includes(position)) {
       throw apiError(400, 'Choose a valid team position.');
     }
-    const accounts = await lookupPlayerAccounts(request.body.accounts);
-    const accountIds = new Set(accounts.map((account) => account.puuid));
-    if (accountIds.size !== accounts.length) {
-      throw apiError(400, 'The same Riot account was entered more than once.');
-    }
-    if (team.players.some((player) => (
-      player.accounts?.some((account) => accountIds.has(account.puuid))
-    ))) {
-      throw apiError(409, 'One of these Riot accounts is already linked to a player on this team.');
+    let accounts = [];
+    if (Array.isArray(request.body.accounts) && request.body.accounts.length > 0) {
+      accounts = await lookupPlayerAccounts(request.body.accounts);
+      const accountIds = new Set(accounts.map((account) => account.puuid));
+      if (accountIds.size !== accounts.length) {
+        throw apiError(400, 'The same Riot account was entered more than once.');
+      }
+      if (team.players.some((player) => (
+        player.accounts?.some((account) => accountIds.has(account.puuid))
+      ))) {
+        throw apiError(409, 'One of these Riot accounts is already linked to a player on this team.');
+      }
     }
 
     const now = new Date().toISOString();
@@ -395,8 +398,38 @@ app.post('/api/teams/:teamId/players', async (request, response, next) => {
     team.players.push(player);
     team.updatedAt = now;
     await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
-    await addActivity(request.user.id, `${name} was added to ${team.name} as ${position} with ${accounts.length} Riot account(s).`);
+    await addActivity(request.user.id, `${name} was added to ${team.name} as ${position}${accounts.length ? ` with ${accounts.length} Riot account(s)` : ' without linked Riot accounts'}.`);
     response.status(201).json(player);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/teams/:teamId/players/:playerId/accounts', async (request, response, next) => {
+  try {
+    const team = await currentUserTeam(request, request.params.teamId);
+    const player = team?.players.find((item) => item.id === request.params.playerId);
+    if (!team || !player) {
+      throw apiError(404, 'Player not found.');
+    }
+
+    const accounts = await lookupPlayerAccounts(request.body.accounts);
+    const accountIds = new Set(accounts.map((account) => account.puuid));
+    if (accountIds.size !== accounts.length) {
+      throw apiError(400, 'The same Riot account was entered more than once.');
+    }
+    if (team.players.some((item) => (
+      item.id !== player.id && item.accounts?.some((account) => accountIds.has(account.puuid))
+    ))) {
+      throw apiError(409, 'One of these Riot accounts is already linked to another player on this team.');
+    }
+
+    updatePlayerRanks(player, accounts);
+    player.lastRiotRefresh = new Date().toISOString();
+    team.updatedAt = player.lastRiotRefresh;
+    await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
+    await addActivity(request.user.id, `${accounts.length} Solo/Duo account(s) linked to ${player.name}.`);
+    response.json(player);
   } catch (error) {
     next(error);
   }
