@@ -2,18 +2,22 @@ const regionRoutes = [
   {
     platforms: new Set(['NA', 'NA1', 'BR', 'BR1', 'LAN', 'LAN1', 'LAS', 'LAS1', 'OCE', 'OC1', 'PBE', 'PBE1']),
     accountRoutingHost: 'americas.api.riotgames.com',
+    matchRoutingHost: 'americas.api.riotgames.com',
   },
   {
     platforms: new Set(['EUW', 'EUW1', 'EUNE', 'EUN1', 'TR', 'TR1', 'RU', 'ME', 'ME1']),
     accountRoutingHost: 'europe.api.riotgames.com',
+    matchRoutingHost: 'europe.api.riotgames.com',
   },
   {
     platforms: new Set(['KR', 'JP', 'JP1']),
     accountRoutingHost: 'asia.api.riotgames.com',
+    matchRoutingHost: 'asia.api.riotgames.com',
   },
   {
     platforms: new Set(['PH', 'PH2', 'SG', 'SG2', 'TH', 'TH2', 'TW', 'TW2', 'VN', 'VN2']),
     accountRoutingHost: 'sea.api.riotgames.com',
+    matchRoutingHost: 'sea.api.riotgames.com',
   },
 ];
 
@@ -67,5 +71,6 @@ export function riotRegionForTag(tagLine) {
     platform,
     accountRoutingHost: route.accountRoutingHost,
     platformRoutingHost: platformHosts[platform],
+    matchRoutingHost: route.matchRoutingHost,
   };
 }

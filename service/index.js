@@ -218,6 +218,7 @@ async function riotAccountLookup(riotId) {
     tagLine: account.tagLine,
     riotId: `${account.gameName}#${account.tagLine}`,
     platform: region.platform,
+    matchRoutingHost: region.matchRoutingHost,
     soloQueueRank,
   };
 }
@@ -228,6 +229,129 @@ function updatePlayerRanks(player, accounts) {
   player.bestRank = highestAccount?.soloQueueRank ?? null;
   player.rank = formatSoloQueueRank(player.bestRank);
   player.trend = player.bestRank ? `${player.bestRank.leaguePoints} LP` : 'Unranked';
+}
+
+async function summarizeSoloQueueMatches(accounts) {
+  if (!accounts.length) {
+    return null;
+  }
+
+  const matchIds = new Set();
+  for (const account of accounts) {
+    if (matchIds.size >= 40) {
+      break;
+    }
+    try {
+      const routingHost = account.matchRoutingHost || 'americas.api.riotgames.com';
+      const idsUrl = `https://${routingHost}/lol/match/v5/matches/by-puuid/${encodeURIComponent(account.puuid)}/ids?queue=420&start=0&count=40`;
+      const ids = await riotRequest(idsUrl);
+      if (Array.isArray(ids)) {
+        for (const matchId of ids) {
+          matchIds.add(matchId);
+          if (matchIds.size >= 40) {
+            break;
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`Could not retrieve Solo Queue match IDs for ${account.riotId}.`, error.message);
+    }
+  }
+
+  const participantsByMatch = [];
+  for (const matchId of matchIds) {
+    const matchPrefix = matchId.split('_')[0]?.toUpperCase();
+    const account = accounts.find((item) => (
+      item.platform === matchPrefix ||
+      (item.tagLine && item.tagLine.toUpperCase() === matchPrefix)
+    ));
+    const routingHost = account?.matchRoutingHost ||
+      accounts.find((item) => item.matchRoutingHost)?.matchRoutingHost ||
+      'americas.api.riotgames.com';
+    try {
+      const match = await riotRequest(`https://${routingHost}/lol/match/v5/matches/${encodeURIComponent(matchId)}`);
+      const participant = match.info?.participants?.find((item) => (
+        accounts.some((linkedAccount) => linkedAccount.puuid === item.puuid)
+      ));
+      if (participant && match.info.queueId === 420) {
+        participantsByMatch.push({
+          championName: participant.championName,
+          win: participant.win,
+          kills: participant.kills,
+          deaths: participant.deaths,
+          assists: participant.assists,
+          cs: (participant.totalMinionsKilled ?? 0) + (participant.neutralMinionsKilled ?? 0),
+          gameDurationSeconds: match.info.gameDuration || (match.info.gameEndTimestamp - match.info.gameCreation) / 1000,
+        });
+      }
+    } catch (error) {
+      console.error(`Could not retrieve Match-V5 data for ${matchId}.`, error.message);
+    }
+  }
+
+  if (!participantsByMatch.length) {
+    return null;
+  }
+
+  const championStats = new Map();
+  let wins = 0;
+  for (const game of participantsByMatch) {
+    if (game.win) {
+      wins += 1;
+    }
+    const current = championStats.get(game.championName) || { champion: game.championName, games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, cs: 0 };
+    current.games += 1;
+    current.wins += game.win ? 1 : 0;
+    current.kills += game.kills;
+    current.deaths += game.deaths;
+    current.assists += game.assists;
+    current.cs += game.cs;
+    current.gameDurationSeconds = (current.gameDurationSeconds || 0) + game.gameDurationSeconds;
+    championStats.set(game.championName, current);
+  }
+
+  const champions = [...championStats.values()]
+    .map((stat) => {
+      const averageKills = stat.kills / stat.games;
+      const averageDeaths = stat.deaths / stat.games;
+      const averageAssists = stat.assists / stat.games;
+      const csPerMinute = stat.gameDurationSeconds
+        ? stat.cs / (stat.gameDurationSeconds / 60)
+        : 0;
+      return {
+        champion: stat.champion,
+        games: stat.games,
+        wins: stat.wins,
+        winRate: Math.round((stat.wins / stat.games) * 100),
+        averageKills: Number(averageKills.toFixed(1)),
+        averageDeaths: Number(averageDeaths.toFixed(1)),
+        averageAssists: Number(averageAssists.toFixed(1)),
+        kda: Number(((averageKills + averageAssists) / Math.max(averageDeaths, 1)).toFixed(2)),
+        csPerMinute: Number(csPerMinute.toFixed(1)),
+      };
+    })
+    .sort((first, second) => second.games - first.games || second.winRate - first.winRate);
+
+  const gameCount = participantsByMatch.length;
+  const totalKills = participantsByMatch.reduce((sum, game) => sum + game.kills, 0);
+  const totalDeaths = participantsByMatch.reduce((sum, game) => sum + game.deaths, 0);
+  const totalAssists = participantsByMatch.reduce((sum, game) => sum + game.assists, 0);
+  const totalMinutes = participantsByMatch.reduce((sum, game) => sum + game.gameDurationSeconds / 60, 0);
+  const totalCs = participantsByMatch.reduce((sum, game) => sum + game.cs, 0);
+
+  return {
+    gameCount,
+    wins,
+    losses: gameCount - wins,
+    winRate: Math.round((wins / gameCount) * 100),
+    averageKills: Number((totalKills / gameCount).toFixed(1)),
+    averageDeaths: Number((totalDeaths / gameCount).toFixed(1)),
+    averageAssists: Number((totalAssists / gameCount).toFixed(1)),
+    kda: Number(((totalKills + totalAssists) / Math.max(totalDeaths, 1)).toFixed(2)),
+    csPerMinute: totalMinutes ? Number((totalCs / totalMinutes).toFixed(1)) : 0,
+    champions,
+    refreshedAt: new Date().toISOString(),
+  };
 }
 
 async function lookupPlayerAccounts(riotIds) {
@@ -439,22 +563,26 @@ app.post('/api/teams/:teamId/players/:playerId/accounts', async (request, respon
       throw apiError(404, 'Player not found.');
     }
 
-    const accounts = await lookupPlayerAccounts(request.body.accounts);
-    const accountIds = new Set(accounts.map((account) => account.puuid));
-    if (accountIds.size !== accounts.length) {
-      throw apiError(400, 'The same Riot account was entered more than once.');
+    const riotId = requireText(request.body.riotId, 'Riot ID', 100);
+    const [account] = await lookupPlayerAccounts([riotId]);
+    if (player.accounts?.some((item) => item.puuid === account.puuid)) {
+      throw apiError(409, 'This Riot account is already linked to this player.');
     }
     if (team.players.some((item) => (
-      item.id !== player.id && item.accounts?.some((account) => accountIds.has(account.puuid))
+      item.id !== player.id && item.accounts?.some((linkedAccount) => linkedAccount.puuid === account.puuid)
     ))) {
       throw apiError(409, 'One of these Riot accounts is already linked to another player on this team.');
     }
 
+    if ((player.accounts?.length || 0) >= maximumAccountsPerPlayer) {
+      throw apiError(400, `A player can have up to ${maximumAccountsPerPlayer} Riot accounts.`);
+    }
+    const accounts = [...(player.accounts || []), account];
     updatePlayerRanks(player, accounts);
     player.lastRiotRefresh = new Date().toISOString();
     team.updatedAt = player.lastRiotRefresh;
     await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);
-    await addActivity(request.user.id, `${accounts.length} Solo/Duo account(s) linked to ${player.name}.`);
+    await addActivity(request.user.id, `${account.riotId} was linked to ${player.name}.`);
     response.json(player);
   } catch (error) {
     next(error);
@@ -495,6 +623,7 @@ app.post('/api/teams/:teamId/players/:playerId/refresh', async (request, respons
 
     const accounts = await lookupPlayerAccounts(player.accounts.map((account) => account.riotId));
     updatePlayerRanks(player, accounts);
+    player.matchSummary = await summarizeSoloQueueMatches(accounts);
     player.lastRiotRefresh = new Date().toISOString();
     team.updatedAt = player.lastRiotRefresh;
     await collections.teams.replaceOne({ id: team.id, ownerId: request.user.id }, team);

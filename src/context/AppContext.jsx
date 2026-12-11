@@ -206,10 +206,10 @@ export function AppProvider({ children }) {
     return refreshedPlayer;
   }, [refreshActivity]);
 
-  const linkPlayerAccounts = useCallback(async (teamId, playerId, accounts) => {
+  const linkPlayerAccount = useCallback(async (teamId, playerId, riotId) => {
     const linkedPlayer = await apiFetch(
       `/api/teams/${encodeURIComponent(teamId)}/players/${encodeURIComponent(playerId)}/accounts`,
-      { method: 'POST', body: { accounts } },
+      { method: 'POST', body: { riotId } },
     );
     setTeams((current) => current.map((team) => (
       team.id === teamId
@@ -251,7 +251,7 @@ export function AppProvider({ children }) {
     addPlayer,
     removePlayer,
     refreshPlayerData,
-    linkPlayerAccounts,
+    linkPlayerAccount,
     savePlan,
     removePlan,
     refreshActivity,
@@ -271,7 +271,7 @@ export function AppProvider({ children }) {
     addPlayer,
     removePlayer,
     refreshPlayerData,
-    linkPlayerAccounts,
+    linkPlayerAccount,
     savePlan,
     removePlan,
     refreshActivity,

@@ -18,12 +18,8 @@ function PlayerSummary({ player }) {
   );
 }
 
-function newAccountField() {
-  return { id: `${Date.now()}-${Math.random()}`, riotId: '' };
-}
-
 export default function Player() {
-  const { teams, refreshPlayerData, linkPlayerAccounts } = useApp();
+  const { teams, refreshPlayerData, linkPlayerAccount } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const teamId = searchParams.get('teamId');
   const team = teams.find((item) => item.id === teamId) ?? teams[0];
@@ -31,7 +27,7 @@ export default function Player() {
   const player = team?.players.find((item) => item.id === requestedPlayerId) ?? team?.players[0];
   const [message, setMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [accountFields, setAccountFields] = useState([newAccountField()]);
+  const [riotId, setRiotId] = useState('');
   const [linking, setLinking] = useState(false);
 
   if (!team) {
@@ -47,26 +43,22 @@ export default function Player() {
   function handlePlayerChange(event) {
     setSearchParams({ teamId: team.id, playerId: event.target.value });
     setMessage('');
-    setAccountFields([newAccountField()]);
+    setRiotId('');
   }
 
   async function handleLinkAccounts(event) {
     event.preventDefault();
-    const accounts = accountFields.map((field) => field.riotId.trim()).filter(Boolean);
-    if (accounts.length === 0) {
-      setMessage('Enter at least one Riot ID in gameName#tagLine format.');
-      return;
-    }
-    if (accounts.length > 5) {
-      setMessage('Link up to 5 Solo/Duo accounts per player.');
+    const cleanRiotId = riotId.trim();
+    if (!cleanRiotId) {
+      setMessage('Enter a Riot ID in gameName#tagLine format.');
       return;
     }
 
     setLinking(true);
     setMessage('');
     try {
-      const linkedPlayer = await linkPlayerAccounts(team.id, player.id, accounts);
-      setAccountFields([newAccountField()]);
+      const linkedPlayer = await linkPlayerAccount(team.id, player.id, cleanRiotId);
+      setRiotId('');
       setMessage(`Linked ${linkedPlayer.accounts.length} Riot account(s). Highest rank: ${linkedPlayer.rank}.`);
     } catch (requestError) {
       setMessage(requestError.message);
@@ -115,30 +107,19 @@ export default function Player() {
                 )}
                 <form className="mb-3" onSubmit={handleLinkAccounts}>
                   <label>Link Solo/Duo accounts</label>
-                  {accountFields.map((field, index) => (
-                    <div className="input-group mb-2" key={field.id}>
-                      <span className="input-group-text">Account {index + 1}</span>
-                      <input
-                        className="form-control"
-                        aria-label={`Riot ID account ${index + 1}`}
-                        value={field.riotId}
-                        onChange={(event) => setAccountFields((current) => current.map((item) => (
-                          item.id === field.id ? { ...item, riotId: event.target.value } : item
-                        )))}
-                        placeholder="Player#NA1"
-                      />
-                      {accountFields.length > 1 && (
-                        <button className="btn btn-outline-danger" type="button" onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <button className="btn btn-outline-secondary me-2" type="button" disabled={accountFields.length >= 5 || linking} onClick={() => setAccountFields((current) => [...current, newAccountField()])}>
-                    Add another account
-                  </button>
-                  <button className="btn btn-primary" type="submit" disabled={linking}>
-                    {linking ? 'Verifying accounts…' : 'Link accounts'}
+                  <div className="input-group mb-2">
+                    <span className="input-group-text">Riot ID</span>
+                    <input
+                      className="form-control"
+                      aria-label="Riot ID"
+                      value={riotId}
+                      onChange={(event) => setRiotId(event.target.value)}
+                      placeholder="Player#NA1"
+                      disabled={linking || (player.accounts?.length || 0) >= 5}
+                    />
+                  </div>
+                  <button className="btn btn-primary" type="submit" disabled={linking || (player.accounts?.length || 0) >= 5}>
+                    {linking ? 'Verifying account…' : 'Link account'}
                   </button>
                 </form>
                 <button className="btn btn-outline-primary" type="button" disabled={!player.accounts?.length || refreshing} onClick={async () => {
@@ -146,54 +127,61 @@ export default function Player() {
                   setRefreshing(true);
                   try {
                     const refreshedPlayer = await refreshPlayerData(team.id, player.id);
-                    setMessage(`Refreshed ${refreshedPlayer.accounts.length} Riot account(s). Highest rank: ${refreshedPlayer.rank}.`);
+                    setMessage(`Refreshed ${refreshedPlayer.accounts.length} Riot account(s). Highest rank: ${refreshedPlayer.rank}.${refreshedPlayer.matchSummary ? ` Summarized ${refreshedPlayer.matchSummary.gameCount} Solo Queue games.` : ' No recent match data was available.'}`);
                   } catch (requestError) {
                     setMessage(requestError.message);
                   } finally {
                     setRefreshing(false);
                   }
                 }}>
-                  {refreshing ? 'Refreshing accounts…' : 'Refresh accounts and ranks'}
+                  {refreshing ? 'Refreshing accounts and matches…' : 'Refresh accounts, ranks, and match summary'}
                 </button>
                 <p>Last refreshed: {player.lastRiotRefresh ? new Date(player.lastRiotRefresh).toLocaleString() : 'Not refreshed yet'}</p>
                 {message && <p role="status">{message}</p>}
+                {player.matchSummary && (
+                  <section className="mt-4" aria-labelledby="match-summary-heading">
+                    <h3 id="match-summary-heading">Last 40 Solo Queue summary</h3>
+                    <p>
+                      {player.matchSummary.gameCount} games · {player.matchSummary.wins} wins · {player.matchSummary.losses} losses · {player.matchSummary.winRate}% win rate
+                    </p>
+                    <dl className="row">
+                      <dt className="col-sm-3">Average K/D/A</dt>
+                      <dd className="col-sm-9">{player.matchSummary.averageKills} / {player.matchSummary.averageDeaths} / {player.matchSummary.averageAssists} ({player.matchSummary.kda} KDA)</dd>
+                      <dt className="col-sm-3">Average CS/min</dt>
+                      <dd className="col-sm-9">{player.matchSummary.csPerMinute}</dd>
+                    </dl>
+                    {player.matchSummary.champions?.length > 0 && (
+                      <table className="table table-hover align-middle">
+                        <thead>
+                          <tr>
+                            <th scope="col">Champion</th>
+                            <th scope="col">Games</th>
+                            <th scope="col">Win rate</th>
+                            <th scope="col">Average K/D/A</th>
+                            <th scope="col">CS/min</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {player.matchSummary.champions.map((champion) => (
+                            <tr key={champion.champion}>
+                              <th scope="row">{champion.champion}</th>
+                              <td>{champion.games}</td>
+                              <td>{champion.winRate}%</td>
+                              <td>{champion.averageKills} / {champion.averageDeaths} / {champion.averageAssists} ({champion.kda})</td>
+                              <td>{champion.csPerMinute}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </section>
+                )}
               </section>
             </>
           )}
         </>
       ) : (
         <p className="alert alert-info">This team has no players yet. Add a player from the team dashboard.</p>
-      )}
-
-      {player?.id === 'aj1' && (
-        <section aria-labelledby="champions-heading">
-          <h2 id="champions-heading">AJ1 champion performance</h2>
-          <table className="table table-hover align-middle">
-            <caption>Example champion trends, not retrieved from Riot</caption>
-            <thead>
-              <tr>
-                <th scope="col">Champion</th>
-                <th scope="col">Recent games</th>
-                <th scope="col">Win rate</th>
-                <th scope="col">Coaching observation</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Aatrox</th>
-                <td>8</td>
-                <td>63%</td>
-                <td>Comfort pick; keep reviewing mid-game objective setups.</td>
-              </tr>
-              <tr>
-                <th scope="row">Gnar</th>
-                <td>5</td>
-                <td>40%</td>
-                <td>Review transformation timing before major fights.</td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
       )}
 
       <section aria-labelledby="api-heading">
