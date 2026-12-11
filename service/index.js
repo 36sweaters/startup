@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -11,6 +11,7 @@ import { formatSoloQueueRank, highestRankedAccount } from './rank.js';
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 const app = express();
 const serviceDirectory = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(serviceDirectory, '.env') });
 const sessionCookieName = 'teamview_session';
 const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const maximumAccountsPerPlayer = 5;
@@ -232,7 +233,10 @@ app.use((request, response, next) => {
 });
 
 app.get('/api/health', (request, response) => {
-  response.json({ status: 'ok' });
+  response.json({
+    status: 'ok',
+    riotApiConfigured: Boolean(process.env.RIOT_API_KEY?.trim()),
+  });
 });
 
 app.post('/api/auth/register', async (request, response, next) => {
