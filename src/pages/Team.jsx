@@ -158,7 +158,7 @@ export default function Team() {
         <form className="row g-3" onSubmit={handleAddPlayer}>
           <div className="col-md-6">
             <label htmlFor="new-player-name">Player name</label>
-            <input className="form-control" id="new-player-name" value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="e.g. 36sweaters" maxLength="80" required />
+            <input className="form-control" id="new-player-name" value={playerName} onChange={(event) => setPlayerName(event.target.value)} placeholder="Player" maxLength="80" required />
           </div>
           <div className="col-md-6">
             <label htmlFor="new-player-position">Position</label>
@@ -178,7 +178,7 @@ export default function Team() {
                   onChange={(event) => setAccountFields((current) => current.map((item) => (
                     item.id === field.id ? { ...item, riotId: event.target.value } : item
                   )))}
-                  placeholder="36sweaters#NA1"
+                  placeholder="Player#NA1"
                 />
                 {accountFields.length > 1 && (
                   <button className="btn btn-outline-danger" type="button" aria-label={`Remove account ${index + 1}`} onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>

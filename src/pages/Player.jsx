@@ -125,7 +125,7 @@ export default function Player() {
                         onChange={(event) => setAccountFields((current) => current.map((item) => (
                           item.id === field.id ? { ...item, riotId: event.target.value } : item
                         )))}
-                        placeholder="36sweaters#NA1"
+                        placeholder="Player#NA1"
                       />
                       {accountFields.length > 1 && (
                         <button className="btn btn-outline-danger" type="button" onClick={() => setAccountFields((current) => current.filter((item) => item.id !== field.id))}>

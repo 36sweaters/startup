@@ -177,7 +177,7 @@ async function riotRequest(url) {
 async function riotAccountLookup(riotId) {
   const match = /^(.+?)#([^#]+)$/.exec(riotId);
   if (!match) {
-    throw apiError(400, `Enter Riot IDs in gameName#tagLine format, for example 36sweaters#NA1.`);
+    throw apiError(400, `Enter Riot IDs in gameName#tagLine format, for example Player#NA1.`);
   }
   const gameName = requireText(match[1], 'Game name', 64);
   const tagLine = requireText(match[2], 'Tag line', 16);
@@ -192,13 +192,7 @@ async function riotAccountLookup(riotId) {
     throw apiError(502, 'Riot returned incomplete account information.');
   }
 
-  const summonerUrl = `https://${region.platformRoutingHost}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`;
-  const summoner = await riotRequest(summonerUrl);
-  if (!summoner.id) {
-    throw apiError(404, 'Riot account was found, but no League of Legends profile was found on the selected platform.');
-  }
-
-  const leagueUrl = `https://${region.platformRoutingHost}/lol/league/v4/entries/by-summoner/${encodeURIComponent(summoner.id)}`;
+  const leagueUrl = `https://${region.platformRoutingHost}/lol/league/v4/entries/by-puuid/${encodeURIComponent(account.puuid)}`;
   const leagueEntries = await riotRequest(leagueUrl);
   if (!Array.isArray(leagueEntries)) {
     console.error('Riot ranked lookup returned an invalid response.');
