@@ -192,6 +192,12 @@ async function riotAccountLookup(riotId) {
     throw apiError(502, 'Riot returned incomplete account information.');
   }
 
+  const summonerUrl = `https://${region.platformRoutingHost}/lol/summoner/v4/summoners/by-puuid/${encodeURIComponent(account.puuid)}`;
+  const summoner = await riotRequest(summonerUrl);
+  if (!Number.isInteger(summoner.profileIconId)) {
+    throw apiError(502, 'Riot returned incomplete profile icon information.');
+  }
+
   const leagueUrl = `https://${region.platformRoutingHost}/lol/league/v4/entries/by-puuid/${encodeURIComponent(account.puuid)}`;
   const leagueEntries = await riotRequest(leagueUrl);
   if (!Array.isArray(leagueEntries)) {
@@ -219,6 +225,7 @@ async function riotAccountLookup(riotId) {
     riotId: `${account.gameName}#${account.tagLine}`,
     platform: region.platform,
     matchRoutingHost: region.matchRoutingHost,
+    profileIconId: summoner.profileIconId,
     soloQueueRank,
   };
 }

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext.jsx';
-import RankEmblem from '../components/RankEmblem.jsx';
+import PlayerIcon from '../components/PlayerIcon.jsx';
 
 function PlayerSummary({ player }) {
   return (
     <section aria-labelledby="selected-player-heading">
       <h2 id="selected-player-heading" className="d-flex align-items-center gap-2">
-        <RankEmblem player={player} size={72} />
+        <PlayerIcon player={player} size={72} />
         <span>{player.name} — {player.position}</span>
       </h2>
       <dl>

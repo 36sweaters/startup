@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import LiveActivity from '../components/LiveActivity.jsx';
-import RankEmblem from '../components/RankEmblem.jsx';
+import PlayerIcon from '../components/PlayerIcon.jsx';
 import { useApp } from '../context/AppContext.jsx';
 
 function newAccountField() {
@@ -139,7 +139,7 @@ export default function Team() {
                 <th scope="row">{player.position}</th>
                 <td>
                   <span className="d-flex align-items-center gap-2">
-                    <RankEmblem player={player} size={48} />
+                    <PlayerIcon player={player} size={48} />
                     <span>{player.name}</span>
                   </span>
                 </td>
